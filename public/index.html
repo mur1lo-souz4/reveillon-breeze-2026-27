@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173a35">
+  <title>Réveillon dos Moradores 2027 | Breeze Residence</title>
+  <meta name="description" content="Inscrições e comidas e bebidas do Réveillon dos moradores do Breeze Residence.">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" data-tab="inscricoes" aria-label="Ir para inscrições">
+      <span class="brand-mark">BR</span>
+      <span>Breeze Residence</span>
+    </a>
+    <nav class="nav" aria-label="Navegação principal">
+      <button class="nav-button active" data-tab="inscricoes">Inscrições</button>
+      <button class="nav-button" data-tab="comidas">Comidas e Bebidas</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">31 de dezembro de 2026 · Salão de festas</p>
+      <h1>Réveillon dos Moradores</h1>
+      <p class="hero-subtitle">Breeze Residence 2027</p>
+      <div class="event-meta" aria-label="Informações do evento">
+        <div><span>Horário</span><strong>20h às 03h</strong></div>
+        <div><span>Inscrições</span><strong id="opening-label">13/12 às 16h</strong></div>
+        <div><span>Capacidade</span><strong>80 pessoas contabilizadas</strong></div>
+      </div>
+    </section>
+
+    <section id="inscricoes" class="tab-panel active" aria-labelledby="inscricoes-title">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Participação</p>
+          <h2 id="inscricoes-title">Inscrições</h2>
+        </div>
+        <span id="registration-state" class="status-badge">Verificando...</span>
+      </div>
+
+      <div class="capacity-grid" aria-live="polite">
+        <article class="capacity-card occupied">
+          <span>Vagas ocupadas</span>
+          <strong id="occupied-count">0</strong>
+        </article>
+        <article class="capacity-card available">
+          <span>Vagas disponíveis</span>
+          <strong id="available-count">80</strong>
+        </article>
+      </div>
+
+      <div class="section-grid">
+        <article class="card">
+          <h3>Fazer inscrição</h3>
+          <form id="registration-form" class="form-grid">
+            <label class="field field-wide">Nome do responsável
+              <input name="name" required maxlength="100" autocomplete="name" placeholder="Nome completo">
+            </label>
+            <label class="field">Apto/Torre
+              <input name="apartment" required maxlength="60" placeholder="Ex.: 104 Wood">
+            </label>
+            <label class="field">Adultos
+              <input name="adults" type="number" min="0" max="80" value="1" inputmode="numeric">
+            </label>
+            <label class="field">Crianças menores de 5 anos
+              <input name="childrenUnder5" type="number" min="0" max="80" value="0" inputmode="numeric">
+            </label>
+            <label class="field">Crianças com 5 anos ou mais
+              <input name="children5Plus" type="number" min="0" max="80" value="0" inputmode="numeric">
+            </label>
+            <p class="form-note field-wide">Somente adultos e crianças a partir de 5 anos contam para as 80 vagas.</p>
+            <button id="registration-submit" class="button primary field-wide" type="submit">Cadastrar participação</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-heading">
+            <h3>Confirmados</h3>
+            <span id="confirmed-total" class="count">0</span>
+          </div>
+          <div id="confirmed-list" class="people-list"></div>
+        </article>
+
+        <article class="card waitlist-card">
+          <div class="card-heading">
+            <h3>Lista de espera</h3>
+            <span id="waitlist-total" class="count">0</span>
+          </div>
+          <div id="waitlist-list" class="people-list"></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="comidas" class="tab-panel" aria-labelledby="comidas-title">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Contribuição coletiva</p>
+          <h2 id="comidas-title">Comidas e Bebidas</h2>
+        </div>
+      </div>
+      <div class="section-grid single-first">
+        <article class="card">
+          <h3>O que vamos levar</h3>
+          <form id="food-form" class="form-grid">
+            <input type="hidden" name="editToken">
+            <input type="hidden" name="id">
+            <label class="field">Nome do morador
+              <input name="name" required maxlength="100" autocomplete="name" placeholder="Seu nome">
+            </label>
+            <label class="field">Apto/Torre
+              <input name="apartment" required maxlength="60" placeholder="Ex.: 103 F">
+            </label>
+            <label class="field field-wide">Prato de comida ou bebida
+              <input name="item" required maxlength="200" placeholder="Ex.: Lasanha">
+            </label>
+            <label class="field">Pessoas do apartamento
+              <input name="people" type="number" min="1" max="80" value="1" inputmode="numeric">
+            </label>
+            <div class="field field-actions">
+              <button class="button primary" type="submit" id="food-submit">Adicionar à lista</button>
+              <button class="button secondary" type="button" id="food-cancel" hidden>Cancelar edição</button>
+            </div>
+          </form>
+        </article>
+        <article class="card table-card">
+          <h3>Lista compartilhada</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th>Pessoas</th><th></th></tr></thead>
+              <tbody id="food-list"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

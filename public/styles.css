@@ -148,6 +148,7 @@ button { cursor: pointer; }
 .waitlist-card { border-top: 3px solid var(--gold); }
 
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.form-grid[hidden] { display: none; }
 .field { display: flex; flex-direction: column; gap: 7px; color: var(--ink); font-size: 13px; font-weight: 800; }
 .field-wide { grid-column: 1 / -1; }
 .field-actions { justify-content: flex-end; }

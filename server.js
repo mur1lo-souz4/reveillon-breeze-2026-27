@@ -181,6 +181,7 @@ function publicRegistration(row, deviceIdHash) {
 function publicFood(row, deviceIdHash) {
   return {
     id: row.id,
+    registrationId: row.registration_id || null,
     name: row.name,
     apartment: row.apartment,
     item: row.item,

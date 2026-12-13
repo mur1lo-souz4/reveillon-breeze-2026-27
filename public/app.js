@@ -92,7 +92,7 @@ function participantEntry(row, label) {
           <strong>${row.counted}</strong><br><span>${row.counted === 1 ? "vaga" : "vagas"}</span>
         </button>
       </div>
-      ${row.canManage ? `<button class="cancel-button" data-cancel="${row.id}" type="button">Cancelar</button>` : ""}
+      ${row.canManage ? `<button class="cancel-button" data-cancel="${row.id}" type="button">Desinscrever</button>` : ""}
       <div class="companion-details" id="companions-${row.id}" data-companion-details="${row.id}" aria-live="polite" hidden></div>
     </div>`;
 }
@@ -159,6 +159,17 @@ async function loadStatus() {
   try {
     const data = await api("/api/status");
     state.registrationOpen = data.registrationOpen && data.storageReady;
+    const ownRegistration = [...data.confirmed, ...data.waitlist].find(row => row.canManage);
+    const hasOwnRegistration = Boolean(ownRegistration);
+    $("#tab-inscricoes").textContent = hasOwnRegistration ? "Minha inscrição" : "Fazer inscrição";
+    $("#inscricoes-title").textContent = hasOwnRegistration ? "Minha inscrição" : "Fazer inscrição";
+    $("#registration-form").hidden = hasOwnRegistration;
+    $("#registration-active-message").hidden = !hasOwnRegistration;
+    if (ownRegistration) {
+      $("#registration-active-message").textContent = ownRegistration.status === "confirmed"
+        ? "Sua inscrição está confirmada. Para se desinscrever, use a ação na lista ou em Participantes."
+        : "Sua inscrição está na lista de espera. Para se desinscrever, use a ação na lista ou em Participantes.";
+    }
     $("#occupied-count").textContent = data.storageReady ? data.occupied : "—";
     $("#available-count").textContent = data.storageReady ? data.available : "—";
     $("#confirmed-total").textContent = data.storageReady ? data.confirmed.length : "—";
@@ -223,7 +234,7 @@ $("#registration-form").addEventListener("submit", async event => {
 });
 
 async function cancelRegistration(id) {
-  if (!confirm("Deseja cancelar este cadastro? A vaga sera reavaliada para a lista de espera.")) return;
+  if (!confirm("Deseja se desinscrever? A vaga sera reavaliada para a lista de espera.")) return;
   const editToken = prompt("Informe a chave de gerenciamento desta inscrição:");
   if (!editToken) return;
   try {
@@ -232,7 +243,7 @@ async function cancelRegistration(id) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ editToken }),
     });
-    toast("Cadastro cancelado. A fila foi atualizada.");
+    toast("Inscrição cancelada. A fila foi atualizada.");
     await loadStatus();
     await loadFood();
   } catch (error) {
@@ -249,16 +260,20 @@ async function loadFood() {
     }
     $("#food-list").innerHTML = data.items.length ? data.items.map(row => {
       const owns = row.canManage;
+      const unregisterButton = row.registrationId
+        ? `<button class="icon-button" type="button" data-unregister="${row.registrationId}">Desinscrever</button>`
+        : `<button class="icon-button" type="button" data-food-delete="${row.id}" title="Excluir item">Excluir</button>`;
       return `<tr>
         <td>${escapeHtml(row.name)}</td>
         <td>${escapeHtml(row.apartment)}</td>
         <td>${escapeHtml(row.item)}</td>
         <td>${row.people}</td>
-        <td>${owns ? `<div class="row-actions"><button class="icon-button" type="button" data-food-edit="${row.id}" title="Editar">Editar</button><button class="icon-button" type="button" data-food-delete="${row.id}" title="Excluir">Excluir</button></div>` : ""}</td>
+        <td>${owns ? `<div class="row-actions"><button class="icon-button" type="button" data-food-edit="${row.id}" title="Editar">Editar</button>${unregisterButton}</div>` : ""}</td>
       </tr>`;
     }).join("") : '<tr><td colspan="5" class="empty">Nenhum prato ou bebida cadastrado.</td></tr>';
     $$("[data-food-edit]").forEach(button => button.addEventListener("click", () => startFoodEdit(Number(button.dataset.foodEdit))));
     $$("[data-food-delete]").forEach(button => button.addEventListener("click", () => deleteFood(Number(button.dataset.foodDelete))));
+    $$("[data-unregister]").forEach(button => button.addEventListener("click", () => cancelRegistration(Number(button.dataset.unregister))));
   } catch (error) {
     toast(error.message);
   }

@@ -307,8 +307,18 @@ activateTab(initialTab === "participantes" ? "participantes" : "inscricoes", fal
 loadStatus();
 loadFood();
 
-try {
-  const events = new EventSource("/api/events");
-  events.addEventListener("registrations", loadStatus);
-  events.addEventListener("food", loadFood);
-} catch {}
+let refreshPending = false;
+async function refreshLists() {
+  if (document.visibilityState !== "visible" || refreshPending) return;
+  refreshPending = true;
+  try {
+    await Promise.all([loadStatus(), loadFood()]);
+  } finally {
+    refreshPending = false;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshLists();
+});
+setInterval(refreshLists, 15000);

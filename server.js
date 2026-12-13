@@ -231,10 +231,10 @@ async function createRegistration(body, deviceIdHash) {
   try {
     const occupancy = await occupancyValue(transaction);
     const status = occupancy + counted <= OCCUPANCY_LIMIT ? "confirmed" : "waitlist";
-    const result = await transaction.execute(createStatements.insertRegistration, [name, apartment, 1, 0, 0, counted, status, hashToken(editToken), timestamp, timestamp, JSON.stringify(companions), deviceIdHash]);
+    const result = await run(createStatements.insertRegistration, [name, apartment, 1, 0, 0, counted, status, hashToken(editToken), timestamp, timestamp, JSON.stringify(companions), deviceIdHash], transaction);
     id = Number(result.lastInsertRowid);
     for (const item of foodItems) {
-      const foodResult = await transaction.execute(createStatements.insertRegistrationFood, [name, apartment, item, counted, hashToken(editToken), timestamp, timestamp, id, deviceIdHash]);
+      const foodResult = await run(createStatements.insertRegistrationFood, [name, apartment, item, counted, hashToken(editToken), timestamp, timestamp, id, deviceIdHash], transaction);
       foodItemIds.push(Number(foodResult.lastInsertRowid));
     }
     await transaction.commit();

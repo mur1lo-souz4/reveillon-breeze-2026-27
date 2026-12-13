@@ -291,6 +291,15 @@ async function handleApi(req, res, url) {
       throw error;
     }
   }
+  const companionsMatch = url.pathname.match(/^\/api\/registrations\/(\d+)\/companions$/);
+  if (companionsMatch && method === "GET") {
+    const row = db.prepare("SELECT companions_json, counted FROM registrations WHERE id = ? AND status != 'cancelled'").get(Number(companionsMatch[1]));
+    if (!row) return sendJson(res, 404, { error: "Cadastro nao encontrado." });
+    return sendJson(res, 200, {
+      companions: JSON.parse(row.companions_json || "[]"),
+      companionCount: Math.max(row.counted - 1, 0),
+    });
+  }
   const cancelMatch = url.pathname.match(/^\/api\/registrations\/(\d+)\/cancel$/);
   if (cancelMatch && method === "POST") {
     try {

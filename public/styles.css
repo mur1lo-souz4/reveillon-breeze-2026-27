@@ -177,6 +177,12 @@ button { cursor: pointer; }
 .person-row strong { font-size: 14px; }
 .person-row span { color: var(--muted); font-size: 12px; }
 .person-count { text-align: right; }
+.count-toggle { border: 0; padding: 2px 4px; background: transparent; color: var(--ink); text-align: right; }
+.count-toggle:hover strong, .count-toggle[aria-expanded="true"] strong { color: var(--green-700); text-decoration: underline; }
+.count-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.companion-details { grid-column: 1 / -1; padding: 10px 0 2px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.companion-details ul { margin: 6px 0 0; padding-left: 20px; }
+.companion-details p { margin: 6px 0 0; font-size: 12px; }
 .cancel-button { border: 0; padding: 4px 0; background: transparent; color: var(--danger); font-size: 12px; }
 .empty { margin: 18px 0 4px; color: var(--muted); text-align: center; }
 

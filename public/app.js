@@ -52,6 +52,59 @@ function activateTab(name, updateLocation = true) {
   }
 }
 
+function participantEntry(row, label) {
+  const registrationName = label ? `${label} ${row.name}` : row.name;
+  return `
+    <div class="person-row">
+      <div><strong>${escapeHtml(registrationName)}</strong><br><span>${escapeHtml(row.apartment)}</span></div>
+      <div class="person-count">
+        <button class="count-toggle" data-companion-toggle="${row.id}" type="button" aria-expanded="false" aria-controls="companions-${row.id}" aria-label="Mostrar acompanhantes de ${escapeHtml(row.name)}">
+          <strong>${row.counted}</strong><br><span>${row.counted === 1 ? "vaga" : "vagas"}</span>
+        </button>
+      </div>
+      ${localTokens.registrations[row.id] ? `<button class="cancel-button" data-cancel="${row.id}" type="button">Cancelar</button>` : ""}
+      <div class="companion-details" id="companions-${row.id}" data-companion-details="${row.id}" aria-live="polite" hidden></div>
+    </div>`;
+}
+
+async function toggleCompanions(button) {
+  const id = button.dataset.companionToggle;
+  const details = document.getElementById(`companions-${id}`);
+  const expanded = button.getAttribute("aria-expanded") === "true";
+  if (expanded) {
+    button.setAttribute("aria-expanded", "false");
+    details.hidden = true;
+    return;
+  }
+
+  button.setAttribute("aria-expanded", "true");
+  details.hidden = false;
+  if (details.dataset.loaded === "true") return;
+  details.textContent = "Carregando acompanhantes...";
+  button.disabled = true;
+  try {
+    const data = await api(`/api/registrations/${id}/companions`);
+    if (data.companions.length) {
+      details.innerHTML = `<strong>Acompanhantes</strong><ul>${data.companions.map(name => `<li>${escapeHtml(name)}</li>`).join("")}</ul>`;
+      if (data.companions.length < data.companionCount) {
+        details.innerHTML += "<p>Os nomes de alguns acompanhantes não foram informados neste cadastro.</p>";
+      }
+    } else {
+      details.textContent = data.companionCount
+        ? "Os nomes dos acompanhantes não foram informados neste cadastro."
+        : "Nenhum acompanhante cadastrado.";
+    }
+    details.dataset.loaded = "true";
+  } catch (error) {
+    details.textContent = "Não foi possível carregar os acompanhantes.";
+    button.setAttribute("aria-expanded", "false");
+    details.hidden = true;
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 $$("[data-tab]").forEach(tab => tab.addEventListener("click", event => {
   event.preventDefault();
   activateTab(tab.dataset.tab);
@@ -84,19 +137,14 @@ async function loadStatus() {
     $("#registration-submit").disabled = !data.registrationOpen;
     $("#registration-submit").textContent = data.registrationOpen ? "Cadastrar participacao" : "Aguardar abertura";
 
-    $("#confirmed-list").innerHTML = data.confirmed.length ? data.confirmed.map(row => `
-      <div class="person-row">
-        <div><strong>${escapeHtml(row.name)}</strong><br><span>${escapeHtml(row.apartment)}</span></div>
-        <div class="person-count"><strong>${row.counted}</strong><br><span>${row.counted === 1 ? "vaga" : "vagas"}</span></div>
-        ${localTokens.registrations[row.id] ? `<button class="cancel-button" data-cancel="${row.id}" type="button">Cancelar</button>` : ""}
-      </div>`).join("") : '<p class="empty">Ainda nao ha participantes confirmados.</p>';
-    $("#waitlist-list").innerHTML = data.waitlist.length ? data.waitlist.map((row, index) => `
-      <div class="person-row">
-        <div><strong>${index + 1}. ${escapeHtml(row.name)}</strong><br><span>${escapeHtml(row.apartment)}</span></div>
-        <div class="person-count"><strong>${row.counted}</strong><br><span>${row.counted === 1 ? "vaga" : "vagas"}</span></div>
-        ${localTokens.registrations[row.id] ? `<button class="cancel-button" data-cancel="${row.id}" type="button">Cancelar</button>` : ""}
-      </div>`).join("") : '<p class="empty">A lista de espera esta vazia.</p>';
+    $("#confirmed-list").innerHTML = data.confirmed.length
+      ? data.confirmed.map(row => participantEntry(row, "")).join("")
+      : '<p class="empty">Ainda nao ha participantes confirmados.</p>';
+    $("#waitlist-list").innerHTML = data.waitlist.length
+      ? data.waitlist.map((row, index) => participantEntry(row, `${index + 1}.`)).join("")
+      : '<p class="empty">A lista de espera esta vazia.</p>';
 
+    $$("[data-companion-toggle]").forEach(button => button.addEventListener("click", () => toggleCompanions(button)));
     $$(".cancel-button").forEach(button => button.addEventListener("click", () => cancelRegistration(Number(button.dataset.cancel))));
   } catch (error) {
     toast(error.message);

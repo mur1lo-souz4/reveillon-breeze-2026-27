@@ -33,12 +33,44 @@ function escapeHtml(value) {
   return element.innerHTML;
 }
 
-$$("[data-scroll]").forEach(button => button.addEventListener("click", event => {
+function activateTab(name, updateLocation = true) {
+  const panel = document.getElementById(name);
+  if (!panel) return;
+  $$(".tab-panel").forEach(item => {
+    const active = item === panel;
+    item.classList.toggle("active", active);
+    item.hidden = !active;
+  });
+  $$("[role='tab']").forEach(tab => {
+    const selected = tab.dataset.tab === name;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  });
+  if (updateLocation) {
+    history.replaceState(null, "", `#${name}`);
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+$$("[data-tab]").forEach(tab => tab.addEventListener("click", event => {
   event.preventDefault();
-  const target = document.getElementById(button.dataset.scroll);
-  target?.scrollIntoView({ behavior: "smooth", block: "start" });
-  $$(".nav-button").forEach(item => item.classList.toggle("active", item === button));
+  activateTab(tab.dataset.tab);
 }));
+
+$("[role='tablist']").addEventListener("keydown", event => {
+  const tabs = $$("[role='tab']");
+  const currentIndex = tabs.indexOf(document.activeElement);
+  if (currentIndex < 0) return;
+  let nextIndex = currentIndex;
+  if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % tabs.length;
+  else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+  else if (event.key === "Home") nextIndex = 0;
+  else if (event.key === "End") nextIndex = tabs.length - 1;
+  else return;
+  event.preventDefault();
+  tabs[nextIndex].focus();
+  activateTab(tabs[nextIndex].dataset.tab);
+});
 
 async function loadStatus() {
   try {
@@ -117,6 +149,7 @@ async function cancelRegistration(id) {
     saveTokens();
     toast("Cadastro cancelado. A fila foi atualizada.");
     await loadStatus();
+    await loadFood();
   } catch (error) {
     toast(error.message);
   }
@@ -178,6 +211,8 @@ async function deleteFood(id) {
   }
 }
 
+const initialTab = location.hash.slice(1);
+activateTab(initialTab === "participantes" ? "participantes" : "inscricoes", false);
 loadStatus();
 loadFood();
 

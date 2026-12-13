@@ -10,13 +10,13 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#inscricoes" data-scroll="inscricoes" aria-label="Ir para inscrições">
+    <a class="brand" href="#inscricoes" data-tab="inscricoes" aria-label="Ir para inscrições">
       <span class="brand-mark">BR</span>
       <span>Breeze Residence</span>
     </a>
-    <nav class="nav" aria-label="Navegação principal">
-      <button class="nav-button active" data-scroll="inscricoes">Inscrições</button>
-      <button class="nav-button" data-scroll="comidas-section">Comidas e Bebidas</button>
+    <nav class="nav" role="tablist" aria-label="Navegação principal">
+      <button class="nav-button active" id="tab-inscricoes" role="tab" aria-selected="true" aria-controls="inscricoes" data-tab="inscricoes" type="button">Fazer inscrição</button>
+      <button class="nav-button" id="tab-participantes" role="tab" aria-selected="false" aria-controls="participantes" data-tab="participantes" type="button">Participantes</button>
     </nav>
   </header>
 
@@ -32,11 +32,11 @@
       </div>
     </section>
 
-    <section id="inscricoes" class="tab-panel active" aria-labelledby="inscricoes-title">
+    <section id="inscricoes" class="tab-panel active" role="tabpanel" aria-labelledby="tab-inscricoes">
       <div class="panel-heading">
         <div>
-          <p class="eyebrow">Participação</p>
-          <h2 id="inscricoes-title">Inscrições</h2>
+          <p class="eyebrow">Réveillon Breeze Residence 2027</p>
+          <h2 id="inscricoes-title">Formulário de inscrição</h2>
         </div>
         <span id="registration-state" class="status-badge">Verificando...</span>
       </div>
@@ -52,55 +52,30 @@
         </article>
       </div>
 
-      <div class="section-grid">
-        <article class="card">
-          <h3>Fazer inscrição</h3>
-          <form id="registration-form" class="form-grid">
-            <label class="field field-wide">Nome do responsável
-              <input name="name" required maxlength="100" autocomplete="name" placeholder="Nome completo">
-            </label>
-            <label class="field">Apto/Torre
-              <input name="apartment" required maxlength="60" placeholder="Ex.: 104 Wood">
-            </label>
-            <label class="field field-wide">Acompanhantes com 5 anos ou mais
-              <textarea name="companions" rows="3" maxlength="800" placeholder="Um nome por linha"></textarea>
-            </label>
-            <label class="field field-wide">Comidas e bebidas para compartilhar
-              <textarea name="foodItems" rows="3" maxlength="2000" placeholder="Opcional; um item por linha. Ex.: Lasanha&#10;Suco"></textarea>
-            </label>
-            <p class="form-note field-wide">O responsável e cada acompanhante informado contam para as vagas. Crianças menores de 5 anos não precisam ser informadas nem entram na contagem.</p>
-            <button id="registration-submit" class="button primary field-wide" type="submit">Cadastrar participação</button>
-          </form>
-        </article>
-
-        <article class="card">
-          <div class="card-heading">
-            <h3>Confirmados</h3>
-            <span id="confirmed-total" class="count">0</span>
-          </div>
-          <div id="confirmed-list" class="people-list"></div>
-        </article>
-
-        <article class="card waitlist-card">
-          <div class="card-heading">
-            <h3>Lista de espera</h3>
-            <span id="waitlist-total" class="count">0</span>
-          </div>
-          <div id="waitlist-list" class="people-list"></div>
-        </article>
-      </div>
+      <article class="card registration-card">
+        <form id="registration-form" class="form-grid">
+          <label class="field">Nome do responsável
+            <input name="name" required maxlength="100" autocomplete="name" placeholder="Nome completo">
+          </label>
+          <label class="field">Apto/Torre
+            <input name="apartment" required maxlength="60" placeholder="Ex.: 104 Wood">
+          </label>
+          <label class="field field-wide">Acompanhantes
+            <textarea name="companions" rows="2" maxlength="800" placeholder="Um nome por linha (opcional)"></textarea>
+          </label>
+          <label class="field field-wide">Comida/bebida que vai levar
+            <textarea name="foodItems" rows="2" maxlength="2000" placeholder="Opcional; um item por linha"></textarea>
+          </label>
+          <p class="form-note field-wide">O responsável e cada acompanhante informado contam para as vagas. Crianças menores de 5 anos não precisam ser informadas nem entram na contagem.</p>
+          <button id="registration-submit" class="button primary field-wide" type="submit">Cadastrar participação</button>
+        </form>
+      </article>
 
       <section id="comidas-section" class="food-section" aria-labelledby="comidas-title">
-        <div class="panel-heading">
-          <div>
-            <p class="eyebrow">Contribuição coletiva</p>
-            <h2 id="comidas-title">Comidas e Bebidas</h2>
-          </div>
-        </div>
         <article class="card table-card">
           <div class="card-heading">
-            <h3>Lista compartilhada</h3>
-            <span class="form-note">Cada item fica associado ao Apto/Torre informado na inscrição.</span>
+            <h3 id="comidas-title">O que os moradores vão levar</h3>
+            <span class="form-note">Itens associados a cada inscrição</span>
           </div>
           <div class="table-wrap">
             <table>
@@ -110,6 +85,31 @@
           </div>
         </article>
       </section>
+    </section>
+
+    <section id="participantes" class="tab-panel" role="tabpanel" aria-labelledby="tab-participantes">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Acompanhamento</p>
+          <h2>Confirmados e lista de espera</h2>
+        </div>
+      </div>
+      <div class="section-grid participants-grid">
+        <article class="card">
+          <div class="card-heading">
+            <h3>Confirmados</h3>
+            <span id="confirmed-total" class="count">0</span>
+          </div>
+          <div id="confirmed-list" class="people-list"></div>
+        </article>
+        <article class="card waitlist-card">
+          <div class="card-heading">
+            <h3>Lista de espera</h3>
+            <span id="waitlist-total" class="count">0</span>
+          </div>
+          <div id="waitlist-list" class="people-list"></div>
+        </article>
+      </div>
     </section>
 
   </main>

@@ -212,6 +212,7 @@ function cancelRegistration(id, editToken) {
     throw error;
   }
   broadcast("registrations", { changed: true, promoted });
+  broadcast("food", { changed: true });
   return { cancelled: true, promoted };
 }
 

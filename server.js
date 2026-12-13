@@ -5,7 +5,8 @@ const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 
 const PORT = Number(process.env.PORT || 3000);
-const DATABASE_PATH = process.env.DATABASE_PATH || path.join(__dirname, "data", "reveillon.db");
+const DATABASE_PATH = process.env.DATABASE_PATH
+  || (process.env.VERCEL ? path.join("/tmp", "reveillon.db") : path.join(__dirname, "data", "reveillon.db"));
 const PUBLIC_DIR = path.join(__dirname, "public");
 const INSCRIPTION_OPEN_AT = process.env.INSCRIPTION_OPEN_AT
   ? new Date(process.env.INSCRIPTION_OPEN_AT).getTime()
@@ -319,6 +320,10 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Reveillon Breeze rodando em http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  server.listen(PORT, "0.0.0.0", () => {
+    console.log(`Reveillon Breeze rodando em http://localhost:${PORT}`);
+  });
+}
+
+module.exports = server;

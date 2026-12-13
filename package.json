@@ -12,5 +12,8 @@
     "start": "node server.js",
     "test": "node --test tests/*.test.js",
     "vercel:deploy": "vercel --prod"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
   }
 }

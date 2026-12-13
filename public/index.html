@@ -51,6 +51,7 @@
           <strong id="available-count">80</strong>
         </article>
       </div>
+      <p id="storage-warning" class="form-note storage-warning" role="status" hidden>Inscrições temporariamente pausadas até conectar o banco persistente.</p>
 
       <article class="card registration-card">
         <form id="registration-form" class="form-grid">
@@ -67,19 +68,30 @@
             <textarea name="foodItems" rows="2" maxlength="2000" placeholder="Opcional; um item por linha"></textarea>
           </label>
           <p class="form-note field-wide">O responsável e cada acompanhante informado contam para as vagas. Crianças menores de 5 anos não precisam ser informadas nem entram na contagem.</p>
+          <p class="form-note field-wide">Guarde a chave de gerenciamento exibida após a inscrição. Ela será solicitada para alterar ou cancelar seus registros neste dispositivo.</p>
           <button id="registration-submit" class="button primary field-wide" type="submit">Cadastrar participação</button>
         </form>
+      </article>
+
+      <article id="management-key-notice" class="card management-key-notice" aria-labelledby="management-key-title" aria-live="polite" hidden>
+        <h3 id="management-key-title">Guarde sua chave de gerenciamento</h3>
+        <p class="form-note">Ela é necessária para alterar ou cancelar esta inscrição e os itens associados. A chave não ficará salva no navegador; copie-a e guarde em local seguro.</p>
+        <div class="management-key-controls">
+          <input id="management-key" type="text" readonly aria-label="Chave de gerenciamento" autocomplete="off" spellcheck="false">
+          <button id="copy-management-key" class="button secondary" type="button">Copiar chave</button>
+          <button id="dismiss-management-key" class="button secondary" type="button">Fechar</button>
+        </div>
       </article>
 
       <section id="comidas-section" class="food-section" aria-labelledby="comidas-title">
         <article class="card table-card">
           <div class="card-heading">
-            <h3 id="comidas-title">O que os moradores vão levar</h3>
-            <span class="form-note">Itens associados a cada inscrição</span>
+            <h3 id="comidas-title">Lista</h3>
+            <span class="form-note">Morador, Apto/Torre, o que levará e número de pessoas</span>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Morador</th><th>Apto/Torre</th><th>Comida/Bebida</th><th>Pessoas</th><th></th></tr></thead>
+              <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th>Pessoas</th><th></th></tr></thead>
               <tbody id="food-list"></tbody>
             </table>
           </div>

@@ -2,24 +2,46 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { DatabaseSync } = require("node:sqlite");
+const { pathToFileURL } = require("node:url");
+const { createClient } = require("@libsql/client");
+const { canManageRecord } = require("./lib/record-ownership");
 
 const PORT = Number(process.env.PORT || 3000);
 const DATABASE_PATH = process.env.DATABASE_PATH
   || (process.env.VERCEL ? path.join("/tmp", "reveillon.db") : path.join(__dirname, "data", "reveillon.db"));
+const TURSO_DATABASE_URL = process.env.TURSO_DATABASE_URL;
+const TURSO_AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN;
+const useTurso = Boolean(TURSO_DATABASE_URL && TURSO_AUTH_TOKEN);
+const storageReady = !process.env.VERCEL || useTurso;
 const PUBLIC_DIR = path.join(__dirname, "public");
 const INSCRIPTION_OPEN_AT = process.env.INSCRIPTION_OPEN_AT
   ? new Date(process.env.INSCRIPTION_OPEN_AT).getTime()
   : new Date("2026-12-13T16:00:00-03:00").getTime();
 const OCCUPANCY_LIMIT = 80;
 
-fs.mkdirSync(path.dirname(DATABASE_PATH), { recursive: true });
 fs.mkdirSync(PUBLIC_DIR, { recursive: true });
-const db = new DatabaseSync(DATABASE_PATH);
-db.exec("PRAGMA journal_mode = WAL");
-db.exec("PRAGMA foreign_keys = ON");
+if (!useTurso) fs.mkdirSync(path.dirname(DATABASE_PATH), { recursive: true });
+const db = createClient({
+  url: useTurso ? TURSO_DATABASE_URL : pathToFileURL(DATABASE_PATH).href,
+  authToken: useTurso ? TURSO_AUTH_TOKEN : undefined,
+});
 
-db.exec(`
+async function all(sql, args = [], executor = db) {
+  const result = await executor.execute({ sql, args });
+  return result.rows.map(row => Object.fromEntries(result.columns.map((column, index) => [column, row[index]])));
+}
+
+async function one(sql, args = [], executor = db) {
+  const rows = await all(sql, args, executor);
+  return rows[0] || null;
+}
+
+async function run(sql, args = [], executor = db) {
+  return executor.execute({ sql, args });
+}
+
+async function initializeDatabase() {
+  await db.executeMultiple(`
   CREATE TABLE IF NOT EXISTS registrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -32,7 +54,8 @@ db.exec(`
     edit_token_hash TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    companions_json TEXT NOT NULL DEFAULT '[]'
+    companions_json TEXT NOT NULL DEFAULT '[]',
+    device_id_hash TEXT NOT NULL DEFAULT ''
   );
   CREATE INDEX IF NOT EXISTS registrations_status_created ON registrations(status, created_at, id);
 
@@ -45,31 +68,39 @@ db.exec(`
     edit_token_hash TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    registration_id INTEGER REFERENCES registrations(id)
+    registration_id INTEGER REFERENCES registrations(id),
+    device_id_hash TEXT NOT NULL DEFAULT ''
   );
   CREATE INDEX IF NOT EXISTS food_items_created ON food_items(created_at, id);
 `);
 
-function addColumnIfMissing(table, column, definition) {
-  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
-  if (!columns.some(item => item.name === column)) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  async function addColumnIfMissing(table, column, definition) {
+    const columns = await all(`PRAGMA table_info(${table})`);
+    if (columns.some(item => item.name === column)) return;
+    try {
+      await run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    } catch (error) {
+      const currentColumns = await all(`PRAGMA table_info(${table})`);
+      if (!currentColumns.some(item => item.name === column)) throw error;
+    }
   }
+
+  await addColumnIfMissing("registrations", "companions_json", "TEXT NOT NULL DEFAULT '[]'");
+  await addColumnIfMissing("food_items", "registration_id", "INTEGER REFERENCES registrations(id)");
+  await addColumnIfMissing("registrations", "device_id_hash", "TEXT NOT NULL DEFAULT ''");
+  await addColumnIfMissing("food_items", "device_id_hash", "TEXT NOT NULL DEFAULT ''");
+  await run("CREATE INDEX IF NOT EXISTS food_items_registration ON food_items(registration_id)");
 }
 
-addColumnIfMissing("registrations", "companions_json", "TEXT NOT NULL DEFAULT '[]'");
-addColumnIfMissing("food_items", "registration_id", "INTEGER REFERENCES registrations(id)");
-db.exec("CREATE INDEX IF NOT EXISTS food_items_registration ON food_items(registration_id)");
+const databaseReady = initializeDatabase();
 
 const createStatements = {
-  insertRegistration: db.prepare("INSERT INTO registrations (name, apartment, adults, children_under5, children_5_plus, counted, status, edit_token_hash, created_at, updated_at, companions_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
-  insertRegistrationFood: db.prepare("INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, registration_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"),
-  occupancy: db.prepare("SELECT COALESCE(SUM(counted), 0) AS occupancy FROM registrations WHERE status = 'confirmed'"),
-  waitlist: db.prepare("SELECT * FROM registrations WHERE status = 'waitlist' ORDER BY created_at ASC, id ASC"),
-  byRegistrationId: db.prepare("SELECT * FROM registrations WHERE id = ?"),
-  setStatus: db.prepare("UPDATE registrations SET status = ?, updated_at = ? WHERE id = ?"),
-  deleteRegistration: db.prepare("DELETE FROM registrations WHERE id = ?"),
-  insertFood: db.prepare("INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"),
+  insertRegistration: "INSERT INTO registrations (name, apartment, adults, children_under5, children_5_plus, counted, status, edit_token_hash, created_at, updated_at, companions_json, device_id_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  insertRegistrationFood: "INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, registration_id, device_id_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  occupancy: "SELECT COALESCE(SUM(counted), 0) AS occupancy FROM registrations WHERE status = 'confirmed'",
+  waitlist: "SELECT * FROM registrations WHERE status = 'waitlist' ORDER BY created_at ASC, id ASC",
+  byRegistrationId: "SELECT * FROM registrations WHERE id = ?",
+  setStatus: "UPDATE registrations SET status = ?, updated_at = ? WHERE id = ?",
 };
 
 function nowIso() {
@@ -82,6 +113,19 @@ function token() {
 
 function hashToken(value) {
   return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+function hashEditToken(value) {
+  return typeof value === "string" && value ? hashToken(value) : "";
+}
+
+function requestDeviceHash(req, required = true) {
+  const deviceId = req.headers["x-device-id"];
+  if (typeof deviceId !== "string" || !/^[a-f0-9]{64}$/i.test(deviceId)) {
+    if (!required) return "";
+    throw { status: 401, message: "Identificacao do dispositivo necessaria." };
+  }
+  return hashToken(deviceId.toLowerCase());
 }
 
 function readJson(req) {
@@ -121,7 +165,7 @@ function textLines(value, maxItems, maxLength) {
   return lines;
 }
 
-function publicRegistration(row) {
+function publicRegistration(row, deviceIdHash) {
   return {
     id: row.id,
     name: row.name,
@@ -130,15 +174,25 @@ function publicRegistration(row) {
     counted: row.counted,
     status: row.status,
     createdAt: row.created_at,
+    canManage: Boolean(deviceIdHash && row.device_id_hash === deviceIdHash),
   };
 }
 
-function publicFood(row) {
-  return { id: row.id, name: row.name, apartment: row.apartment, item: row.item, people: row.people, createdAt: row.created_at };
+function publicFood(row, deviceIdHash) {
+  return {
+    id: row.id,
+    name: row.name,
+    apartment: row.apartment,
+    item: row.item,
+    people: row.people,
+    createdAt: row.created_at,
+    canManage: Boolean(deviceIdHash && row.device_id_hash === deviceIdHash),
+  };
 }
 
-function occupancyValue() {
-  return Number(db.prepare("SELECT COALESCE(SUM(counted), 0) AS occupancy FROM registrations WHERE status = 'confirmed'").get().occupancy);
+async function occupancyValue(executor = db) {
+  const row = await one(createStatements.occupancy, [], executor);
+  return Number(row.occupancy);
 }
 
 const sseClients = new Set();
@@ -147,21 +201,21 @@ function broadcast(event, data) {
   for (const client of sseClients) client.write(payload);
 }
 
-function promoteWaitlist() {
-  let occupancy = occupancyValue();
-  const candidates = db.prepare("SELECT * FROM registrations WHERE status = 'waitlist' ORDER BY created_at ASC, id ASC").all();
+async function promoteWaitlist(executor) {
+  let occupancy = await occupancyValue(executor);
+  const candidates = await all(createStatements.waitlist, [], executor);
   const promoted = [];
   const timestamp = nowIso();
   for (const candidate of candidates) {
     if (occupancy + candidate.counted > OCCUPANCY_LIMIT) break;
-    db.prepare("UPDATE registrations SET status = 'confirmed', updated_at = ? WHERE id = ?").run(timestamp, candidate.id);
+    await run(createStatements.setStatus, ["confirmed", timestamp, candidate.id], executor);
     occupancy += candidate.counted;
     promoted.push(candidate.id);
   }
   return promoted;
 }
 
-function createRegistration(body) {
+async function createRegistration(body, deviceIdHash) {
   const name = cleanText(body.name, 100);
   const apartment = cleanText(body.apartment, 60);
   if (!name || !apartment) throw { status: 400, message: "Informe nome e Apto/Torre." };
@@ -171,52 +225,60 @@ function createRegistration(body) {
   if (counted > OCCUPANCY_LIMIT) throw { status: 400, message: "Um cadastro individual nao pode ter mais de 80 vagas contabilizadas." };
   const editToken = token();
   const timestamp = nowIso();
-  db.exec("BEGIN IMMEDIATE");
+  const transaction = await db.transaction("write");
   let id;
   const foodItemIds = [];
   try {
-    const occupancy = occupancyValue();
+    const occupancy = await occupancyValue(transaction);
     const status = occupancy + counted <= OCCUPANCY_LIMIT ? "confirmed" : "waitlist";
-    const result = createStatements.insertRegistration.run(name, apartment, 1, 0, 0, counted, status, hashToken(editToken), timestamp, timestamp, JSON.stringify(companions));
+    const result = await transaction.execute(createStatements.insertRegistration, [name, apartment, 1, 0, 0, counted, status, hashToken(editToken), timestamp, timestamp, JSON.stringify(companions), deviceIdHash]);
     id = Number(result.lastInsertRowid);
     for (const item of foodItems) {
-      const foodResult = createStatements.insertRegistrationFood.run(name, apartment, item, counted, hashToken(editToken), timestamp, timestamp, id);
+      const foodResult = await transaction.execute(createStatements.insertRegistrationFood, [name, apartment, item, counted, hashToken(editToken), timestamp, timestamp, id, deviceIdHash]);
       foodItemIds.push(Number(foodResult.lastInsertRowid));
     }
-    db.exec("COMMIT");
+    await transaction.commit();
   } catch (error) {
-    db.exec("ROLLBACK");
+    if (!transaction.closed) await transaction.rollback();
     throw error;
+  } finally {
+    transaction.close();
   }
   broadcast("registrations", { changed: true });
   if (foodItemIds.length) broadcast("food", { changed: true });
-  return { id, status: db.prepare("SELECT status FROM registrations WHERE id = ?").get(id).status, editToken, foodItemIds };
+  const registration = await one("SELECT status FROM registrations WHERE id = ?", [id]);
+  return { id, status: registration.status, editToken, foodItemIds };
 }
 
-function cancelRegistration(id, editToken) {
-  if (!editToken) throw { status: 401, message: "Codigo de cancelamento necessario." };
-  const expectedHash = hashToken(editToken);
+async function cancelRegistration(id, editToken, deviceIdHash) {
   const timestamp = nowIso();
   let promoted;
-  db.exec("BEGIN IMMEDIATE");
+  const transaction = await db.transaction("write");
   try {
-    const row = createStatements.byRegistrationId.get(id);
+    const row = await one(createStatements.byRegistrationId, [id], transaction);
     if (!row) throw { status: 404, message: "Cadastro nao encontrado." };
-    if (row.edit_token_hash !== expectedHash) throw { status: 403, message: "Codigo de cancelamento invalido." };
+    if (!canManageRecord(row, deviceIdHash, hashEditToken(editToken))) {
+      throw { status: 403, message: "Chave de gerenciamento incorreta ou cadastro de outro dispositivo." };
+    }
+    if (!row.device_id_hash) {
+      await run("UPDATE registrations SET device_id_hash = ? WHERE id = ? AND device_id_hash = ''", [deviceIdHash, id], transaction);
+    }
     if (row.status === "cancelled") throw { status: 409, message: "Cadastro ja cancelado." };
-    createStatements.setStatus.run("cancelled", timestamp, id);
-    promoted = promoteWaitlist();
-    db.exec("COMMIT");
+    await run(createStatements.setStatus, ["cancelled", timestamp, id], transaction);
+    promoted = await promoteWaitlist(transaction);
+    await transaction.commit();
   } catch (error) {
-    db.exec("ROLLBACK");
+    if (!transaction.closed) await transaction.rollback();
     throw error;
+  } finally {
+    transaction.close();
   }
   broadcast("registrations", { changed: true, promoted });
   broadcast("food", { changed: true });
   return { cancelled: true, promoted };
 }
 
-function createFood(body) {
+async function createFood(body, deviceIdHash) {
   const name = cleanText(body.name, 100);
   const apartment = cleanText(body.apartment, 60);
   const item = cleanText(body.item, 200);
@@ -224,32 +286,61 @@ function createFood(body) {
   if (!name || !apartment || !item || people === null) throw { status: 400, message: "Preencha todos os campos da lista de comidas e bebidas." };
   const editToken = token();
   const timestamp = nowIso();
-  const result = db.prepare("INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(name, apartment, item, people, hashToken(editToken), timestamp, timestamp);
+  const result = await run(
+    "INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, device_id_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    [name, apartment, item, people, hashToken(editToken), timestamp, timestamp, deviceIdHash],
+  );
   broadcast("food", { changed: true });
   return { id: Number(result.lastInsertRowid), editToken };
 }
 
-function updateFood(id, body, editToken) {
-  if (!editToken) throw { status: 401, message: "Codigo de acesso necessario." };
-  const row = db.prepare("SELECT * FROM food_items WHERE id = ?").get(id);
-  if (!row) throw { status: 404, message: "Registro nao encontrado." };
-  if (row.edit_token_hash !== hashToken(editToken)) throw { status: 403, message: "Codigo de acesso invalido." };
+async function updateFood(id, body, editToken, deviceIdHash) {
   const name = cleanText(body.name, 100);
   const apartment = cleanText(body.apartment, 60);
   const item = cleanText(body.item, 200);
   const people = integerValue(body.people, 1, 80);
   if (!name || !apartment || !item || people === null) throw { status: 400, message: "Preencha todos os campos corretamente." };
-  db.prepare("UPDATE food_items SET name = ?, apartment = ?, item = ?, people = ?, updated_at = ? WHERE id = ?").run(name, apartment, item, people, nowIso(), id);
+  const transaction = await db.transaction("write");
+  try {
+    const row = await one("SELECT * FROM food_items WHERE id = ?", [id], transaction);
+    if (!row) throw { status: 404, message: "Registro nao encontrado." };
+    if (!canManageRecord(row, deviceIdHash, hashEditToken(editToken))) {
+      throw { status: 403, message: "Chave de gerenciamento incorreta ou item de outro dispositivo." };
+    }
+    if (!row.device_id_hash) {
+      await run("UPDATE food_items SET device_id_hash = ? WHERE id = ? AND device_id_hash = ''", [deviceIdHash, id], transaction);
+    }
+    await run("UPDATE food_items SET name = ?, apartment = ?, item = ?, people = ?, updated_at = ? WHERE id = ?", [name, apartment, item, people, nowIso(), id], transaction);
+    await transaction.commit();
+  } catch (error) {
+    if (!transaction.closed) await transaction.rollback();
+    throw error;
+  } finally {
+    transaction.close();
+  }
   broadcast("food", { changed: true });
   return { updated: true };
 }
 
-function deleteFood(id, editToken) {
-  if (!editToken) throw { status: 401, message: "Codigo de acesso necessario." };
-  const row = db.prepare("SELECT * FROM food_items WHERE id = ?").get(id);
-  if (!row) throw { status: 404, message: "Registro nao encontrado." };
-  if (row.edit_token_hash !== hashToken(editToken)) throw { status: 403, message: "Codigo de acesso invalido." };
-  db.prepare("DELETE FROM food_items WHERE id = ?").run(id);
+async function deleteFood(id, editToken, deviceIdHash) {
+  const transaction = await db.transaction("write");
+  try {
+    const row = await one("SELECT * FROM food_items WHERE id = ?", [id], transaction);
+    if (!row) throw { status: 404, message: "Registro nao encontrado." };
+    if (!canManageRecord(row, deviceIdHash, hashEditToken(editToken))) {
+      throw { status: 403, message: "Chave de gerenciamento incorreta ou item de outro dispositivo." };
+    }
+    if (!row.device_id_hash) {
+      await run("UPDATE food_items SET device_id_hash = ? WHERE id = ? AND device_id_hash = ''", [deviceIdHash, id], transaction);
+    }
+    await run("DELETE FROM food_items WHERE id = ?", [id], transaction);
+    await transaction.commit();
+  } catch (error) {
+    if (!transaction.closed) await transaction.rollback();
+    throw error;
+  } finally {
+    transaction.close();
+  }
   broadcast("food", { changed: true });
   return { deleted: true };
 }
@@ -268,24 +359,29 @@ function serveStatic(req, res, pathname) {
 
 async function handleApi(req, res, url) {
   const method = req.method;
+  if (!storageReady && ["POST", "PUT", "DELETE"].includes(method)) {
+    return sendJson(res, 503, { error: "Armazenamento persistente ainda nao esta configurado." });
+  }
   if (url.pathname === "/api/status" && method === "GET") {
-    const occupancy = occupancyValue();
-    const registrations = db.prepare("SELECT * FROM registrations WHERE status != 'cancelled' ORDER BY status DESC, created_at ASC, id ASC").all();
+    const occupancy = await occupancyValue();
+    const deviceIdHash = requestDeviceHash(req, false);
+    const registrations = await all("SELECT * FROM registrations WHERE status != 'cancelled' ORDER BY status DESC, created_at ASC, id ASC");
     return sendJson(res, 200, {
       limit: OCCUPANCY_LIMIT,
-      occupied: occupancy,
-      available: OCCUPANCY_LIMIT - occupancy,
+      occupied: storageReady ? occupancy : null,
+      available: storageReady ? OCCUPANCY_LIMIT - occupancy : null,
       inscriptionOpenAt: INSCRIPTION_OPEN_AT,
       registrationOpen: Date.now() >= INSCRIPTION_OPEN_AT,
-      confirmed: registrations.filter(row => row.status === "confirmed").map(publicRegistration),
-      waitlist: registrations.filter(row => row.status === "waitlist").map(publicRegistration),
+      storageReady,
+      confirmed: registrations.filter(row => row.status === "confirmed").map(row => publicRegistration(row, deviceIdHash)),
+      waitlist: registrations.filter(row => row.status === "waitlist").map(row => publicRegistration(row, deviceIdHash)),
     });
   }
   if (url.pathname === "/api/registrations" && method === "POST") {
     if (Date.now() < INSCRIPTION_OPEN_AT) return sendJson(res, 403, { error: "As inscricoes abrem em 13/12/2026, as 16h." });
     try {
       const body = await readJson(req);
-      return sendJson(res, 201, createRegistration(body));
+      return sendJson(res, 201, await createRegistration(body, requestDeviceHash(req)));
     } catch (error) {
       if (error.status) return sendJson(res, error.status, { error: error.message });
       throw error;
@@ -293,7 +389,7 @@ async function handleApi(req, res, url) {
   }
   const companionsMatch = url.pathname.match(/^\/api\/registrations\/(\d+)\/companions$/);
   if (companionsMatch && method === "GET") {
-    const row = db.prepare("SELECT companions_json, counted FROM registrations WHERE id = ? AND status != 'cancelled'").get(Number(companionsMatch[1]));
+    const row = await one("SELECT companions_json, counted FROM registrations WHERE id = ? AND status != 'cancelled'", [Number(companionsMatch[1])]);
     if (!row) return sendJson(res, 404, { error: "Cadastro nao encontrado." });
     return sendJson(res, 200, {
       companions: JSON.parse(row.companions_json || "[]"),
@@ -304,25 +400,26 @@ async function handleApi(req, res, url) {
   if (cancelMatch && method === "POST") {
     try {
       const body = await readJson(req);
-      return sendJson(res, 200, cancelRegistration(Number(cancelMatch[1]), body.editToken));
+      return sendJson(res, 200, await cancelRegistration(Number(cancelMatch[1]), body.editToken, requestDeviceHash(req)));
     } catch (error) {
       if (error.status) return sendJson(res, error.status, { error: error.message });
       throw error;
     }
   }
   if (url.pathname === "/api/food" && method === "GET") {
-    const rows = db.prepare(`
+    const rows = await all(`
       SELECT food_items.*
       FROM food_items
       LEFT JOIN registrations ON registrations.id = food_items.registration_id
       WHERE food_items.registration_id IS NULL OR registrations.status != 'cancelled'
       ORDER BY food_items.created_at DESC, food_items.id DESC
-    `).all();
-    return sendJson(res, 200, { items: rows.map(publicFood) });
+    `);
+    const deviceIdHash = requestDeviceHash(req, false);
+    return sendJson(res, 200, { storageReady, items: rows.map(row => publicFood(row, deviceIdHash)) });
   }
   if (url.pathname === "/api/food" && method === "POST") {
     try {
-      return sendJson(res, 201, createFood(await readJson(req)));
+      return sendJson(res, 201, await createFood(await readJson(req), requestDeviceHash(req)));
     } catch (error) {
       if (error.status) return sendJson(res, error.status, { error: error.message });
       throw error;
@@ -330,11 +427,11 @@ async function handleApi(req, res, url) {
   }
   const foodMatch = url.pathname.match(/^\/api\/food\/(\d+)$/);
   if (foodMatch && method === "PUT") {
-    try { const body = await readJson(req); return sendJson(res, 200, updateFood(Number(foodMatch[1]), body, body.editToken)); }
+    try { const body = await readJson(req); return sendJson(res, 200, await updateFood(Number(foodMatch[1]), body, body.editToken, requestDeviceHash(req))); }
     catch (error) { if (error.status) return sendJson(res, error.status, { error: error.message }); throw error; }
   }
   if (foodMatch && method === "DELETE") {
-    try { return sendJson(res, 200, deleteFood(Number(foodMatch[1]), (await readJson(req)).editToken)); }
+    try { const body = await readJson(req); return sendJson(res, 200, await deleteFood(Number(foodMatch[1]), body.editToken, requestDeviceHash(req))); }
     catch (error) { if (error.status) return sendJson(res, error.status, { error: error.message }); throw error; }
   }
   if (url.pathname === "/api/events" && method === "GET") {
@@ -350,6 +447,7 @@ async function handleApi(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   try {
+    await databaseReady;
     if (url.pathname.startsWith("/api/")) await handleApi(req, res, url);
     else serveStatic(req, res, url.pathname);
   } catch (error) {

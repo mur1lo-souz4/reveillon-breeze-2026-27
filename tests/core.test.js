@@ -22,7 +22,8 @@ function openDatabase() {
       edit_token_hash TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      companions_json TEXT NOT NULL DEFAULT '[]'
+      companions_json TEXT NOT NULL DEFAULT '[]',
+      device_id_hash TEXT NOT NULL DEFAULT ''
     );
     CREATE TABLE food_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -33,7 +34,8 @@ function openDatabase() {
       edit_token_hash TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      registration_id INTEGER REFERENCES registrations(id)
+      registration_id INTEGER REFERENCES registrations(id),
+      device_id_hash TEXT NOT NULL DEFAULT ''
     );
   `);
   return { db, file };

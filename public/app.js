@@ -2,15 +2,18 @@ const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 
 const state = { registrationOpen: false };
-const localTokens = {
-  registrations: JSON.parse(localStorage.getItem("breeze-registration-tokens") || "{}"),
-  food: JSON.parse(localStorage.getItem("breeze-food-tokens") || "{}"),
-};
 
-function saveTokens() {
-  localStorage.setItem("breeze-registration-tokens", JSON.stringify(localTokens.registrations));
-  localStorage.setItem("breeze-food-tokens", JSON.stringify(localTokens.food));
+function getDeviceId() {
+  let id = localStorage.getItem("breeze-device-id");
+  if (!/^[a-f0-9]{64}$/i.test(id || "")) {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    id = [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem("breeze-device-id", id);
+  }
+  return id;
 }
+
+const DEVICE_ID = getDeviceId();
 
 function toast(message) {
   const element = $("#toast");
@@ -21,7 +24,10 @@ function toast(message) {
 }
 
 async function api(url, options = {}) {
-  const response = await fetch(url, options);
+  const response = await fetch(url, {
+    ...options,
+    headers: { ...options.headers, "X-Device-Id": DEVICE_ID },
+  });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || "Nao foi possivel concluir a operacao.");
   return data;
@@ -32,6 +38,30 @@ function escapeHtml(value) {
   element.textContent = String(value);
   return element.innerHTML;
 }
+
+function showManagementKey(key) {
+  $("#management-key").value = key;
+  const notice = $("#management-key-notice");
+  notice.hidden = false;
+  notice.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+$("#copy-management-key").addEventListener("click", async () => {
+  const field = $("#management-key");
+  try {
+    await navigator.clipboard.writeText(field.value);
+    toast("Chave copiada. Guarde-a em local seguro.");
+  } catch {
+    field.focus();
+    field.select();
+    toast("Selecione e copie a chave para guardá-la em local seguro.");
+  }
+});
+
+$("#dismiss-management-key").addEventListener("click", () => {
+  $("#management-key-notice").hidden = true;
+  $("#management-key").value = "";
+});
 
 function activateTab(name, updateLocation = true) {
   const panel = document.getElementById(name);
@@ -62,7 +92,7 @@ function participantEntry(row, label) {
           <strong>${row.counted}</strong><br><span>${row.counted === 1 ? "vaga" : "vagas"}</span>
         </button>
       </div>
-      ${localTokens.registrations[row.id] ? `<button class="cancel-button" data-cancel="${row.id}" type="button">Cancelar</button>` : ""}
+      ${row.canManage ? `<button class="cancel-button" data-cancel="${row.id}" type="button">Cancelar</button>` : ""}
       <div class="companion-details" id="companions-${row.id}" data-companion-details="${row.id}" aria-live="polite" hidden></div>
     </div>`;
 }
@@ -128,19 +158,28 @@ $("[role='tablist']").addEventListener("keydown", event => {
 async function loadStatus() {
   try {
     const data = await api("/api/status");
-    state.registrationOpen = data.registrationOpen;
-    $("#occupied-count").textContent = data.occupied;
-    $("#available-count").textContent = data.available;
-    $("#confirmed-total").textContent = data.confirmed.length;
-    $("#waitlist-total").textContent = data.waitlist.length;
-    $("#registration-state").textContent = data.registrationOpen ? "Inscricoes abertas" : "Inscricoes encerradas";
-    $("#registration-submit").disabled = !data.registrationOpen;
-    $("#registration-submit").textContent = data.registrationOpen ? "Cadastrar participacao" : "Aguardar abertura";
+    state.registrationOpen = data.registrationOpen && data.storageReady;
+    $("#occupied-count").textContent = data.storageReady ? data.occupied : "—";
+    $("#available-count").textContent = data.storageReady ? data.available : "—";
+    $("#confirmed-total").textContent = data.storageReady ? data.confirmed.length : "—";
+    $("#waitlist-total").textContent = data.storageReady ? data.waitlist.length : "—";
+    $("#registration-state").textContent = !data.storageReady
+      ? "Banco persistente pendente"
+      : data.registrationOpen ? "Inscricoes abertas" : "Inscricoes encerradas";
+    $("#storage-warning").hidden = data.storageReady;
+    $("#registration-submit").disabled = !state.registrationOpen;
+    $("#registration-submit").textContent = !data.storageReady
+      ? "Aguardar configuração do banco"
+      : data.registrationOpen ? "Cadastrar participacao" : "Aguardar abertura";
 
-    $("#confirmed-list").innerHTML = data.confirmed.length
+    $("#confirmed-list").innerHTML = !data.storageReady
+      ? '<p class="empty">Lista indisponível até configurar o banco persistente.</p>'
+      : data.confirmed.length
       ? data.confirmed.map(row => participantEntry(row, "")).join("")
       : '<p class="empty">Ainda nao ha participantes confirmados.</p>';
-    $("#waitlist-list").innerHTML = data.waitlist.length
+    $("#waitlist-list").innerHTML = !data.storageReady
+      ? '<p class="empty">Lista indisponível até configurar o banco persistente.</p>'
+      : data.waitlist.length
       ? data.waitlist.map((row, index) => participantEntry(row, `${index + 1}.`)).join("")
       : '<p class="empty">A lista de espera esta vazia.</p>';
 
@@ -168,9 +207,7 @@ $("#registration-form").addEventListener("submit", async event => {
         foodItems: form.get("foodItems"),
       }),
     });
-    localTokens.registrations[data.id] = data.editToken;
-    for (const id of data.foodItemIds || []) localTokens.food[id] = data.editToken;
-    saveTokens();
+    showManagementKey(data.editToken);
     formElement.reset();
     const statusMessage = data.status === "confirmed" ? "Inscricao confirmada!" : "Cadastro incluido na lista de espera.";
     toast(data.foodItemIds && data.foodItemIds.length
@@ -187,14 +224,14 @@ $("#registration-form").addEventListener("submit", async event => {
 
 async function cancelRegistration(id) {
   if (!confirm("Deseja cancelar este cadastro? A vaga sera reavaliada para a lista de espera.")) return;
+  const editToken = prompt("Informe a chave de gerenciamento desta inscrição:");
+  if (!editToken) return;
   try {
     await api(`/api/registrations/${id}/cancel`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ editToken: localTokens.registrations[id] }),
+      body: JSON.stringify({ editToken }),
     });
-    delete localTokens.registrations[id];
-    saveTokens();
     toast("Cadastro cancelado. A fila foi atualizada.");
     await loadStatus();
     await loadFood();
@@ -206,8 +243,12 @@ async function cancelRegistration(id) {
 async function loadFood() {
   try {
     const data = await api("/api/food");
+    if (!data.storageReady) {
+      $("#food-list").innerHTML = '<tr><td colspan="5" class="empty">Lista indisponível até configurar o banco persistente.</td></tr>';
+      return;
+    }
     $("#food-list").innerHTML = data.items.length ? data.items.map(row => {
-      const owns = localTokens.food[row.id];
+      const owns = row.canManage;
       return `<tr>
         <td>${escapeHtml(row.name)}</td>
         <td>${escapeHtml(row.apartment)}</td>
@@ -227,13 +268,15 @@ async function startFoodEdit(id) {
   const data = await api("/api/food");
   const row = data.items.find(item => item.id === id);
   if (!row) return;
+  const editToken = prompt("Informe a chave de gerenciamento deste registro:");
+  if (!editToken) return;
   const item = prompt("Comida ou bebida:", row.item);
   if (item === null || !item.trim()) return;
   try {
     await api(`/api/food/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: row.name, apartment: row.apartment, item, people: row.people, editToken: localTokens.food[id] }),
+      body: JSON.stringify({ name: row.name, apartment: row.apartment, item, people: row.people, editToken }),
     });
     toast("Registro atualizado.");
     await loadFood();
@@ -244,14 +287,14 @@ async function startFoodEdit(id) {
 
 async function deleteFood(id) {
   if (!confirm("Deseja excluir este registro?")) return;
+  const editToken = prompt("Informe a chave de gerenciamento deste registro:");
+  if (!editToken) return;
   try {
     await api(`/api/food/${id}`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ editToken: localTokens.food[id] }),
+      body: JSON.stringify({ editToken }),
     });
-    delete localTokens.food[id];
-    saveTokens();
     toast("Registro excluido.");
     await loadFood();
   } catch (error) {

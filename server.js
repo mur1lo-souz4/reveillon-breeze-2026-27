@@ -31,7 +31,8 @@ db.exec(`
     status TEXT NOT NULL CHECK (status IN ('confirmed', 'waitlist', 'cancelled')),
     edit_token_hash TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    companions_json TEXT NOT NULL DEFAULT '[]'
   );
   CREATE INDEX IF NOT EXISTS registrations_status_created ON registrations(status, created_at, id);
 
@@ -43,13 +44,26 @@ db.exec(`
     people INTEGER NOT NULL CHECK (people > 0),
     edit_token_hash TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    registration_id INTEGER REFERENCES registrations(id)
   );
   CREATE INDEX IF NOT EXISTS food_items_created ON food_items(created_at, id);
 `);
 
+function addColumnIfMissing(table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!columns.some(item => item.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+addColumnIfMissing("registrations", "companions_json", "TEXT NOT NULL DEFAULT '[]'");
+addColumnIfMissing("food_items", "registration_id", "INTEGER REFERENCES registrations(id)");
+db.exec("CREATE INDEX IF NOT EXISTS food_items_registration ON food_items(registration_id)");
+
 const createStatements = {
-  insertRegistration: db.prepare("INSERT INTO registrations (name, apartment, adults, children_under5, children_5_plus, counted, status, edit_token_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+  insertRegistration: db.prepare("INSERT INTO registrations (name, apartment, adults, children_under5, children_5_plus, counted, status, edit_token_hash, created_at, updated_at, companions_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+  insertRegistrationFood: db.prepare("INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, registration_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"),
   occupancy: db.prepare("SELECT COALESCE(SUM(counted), 0) AS occupancy FROM registrations WHERE status = 'confirmed'"),
   waitlist: db.prepare("SELECT * FROM registrations WHERE status = 'waitlist' ORDER BY created_at ASC, id ASC"),
   byRegistrationId: db.prepare("SELECT * FROM registrations WHERE id = ?"),
@@ -100,14 +114,19 @@ function integerValue(value, minimum, maximum) {
   return number >= minimum && number <= maximum ? number : null;
 }
 
+function textLines(value, maxItems, maxLength) {
+  if (typeof value !== "string" || !value.trim()) return [];
+  const lines = value.split(/\r?\n/).map(line => cleanText(line, maxLength)).filter(Boolean);
+  if (lines.length > maxItems) throw { status: 400, message: `Informe no maximo ${maxItems} itens por campo.` };
+  return lines;
+}
+
 function publicRegistration(row) {
   return {
     id: row.id,
     name: row.name,
     apartment: row.apartment,
-    adults: row.adults,
-    childrenUnder5: row.children_under5,
-    children5Plus: row.children_5_plus,
+    companionsCount: Math.max(row.counted - 1, 0),
     counted: row.counted,
     status: row.status,
     createdAt: row.created_at,
@@ -145,30 +164,33 @@ function promoteWaitlist() {
 function createRegistration(body) {
   const name = cleanText(body.name, 100);
   const apartment = cleanText(body.apartment, 60);
-  const adults = integerValue(body.adults, 0, 80);
-  const childrenUnder5 = integerValue(body.childrenUnder5, 0, 80);
-  const children5Plus = integerValue(body.children5Plus, 0, 80);
   if (!name || !apartment) throw { status: 400, message: "Informe nome e Apto/Torre." };
-  if (adults === null || childrenUnder5 === null || children5Plus === null) throw { status: 400, message: "As quantidades devem ser numeros inteiros validos." };
-  if (adults + childrenUnder5 + children5Plus < 1) throw { status: 400, message: "Informe ao menos um participante." };
-  const counted = adults + children5Plus;
+  const companions = textLines(body.companions, 79, 100);
+  const foodItems = textLines(body.foodItems, 10, 200);
+  const counted = companions.length + 1;
   if (counted > OCCUPANCY_LIMIT) throw { status: 400, message: "Um cadastro individual nao pode ter mais de 80 vagas contabilizadas." };
   const editToken = token();
   const timestamp = nowIso();
-  db.exec("BEGIN");
+  db.exec("BEGIN IMMEDIATE");
   let id;
+  const foodItemIds = [];
   try {
     const occupancy = occupancyValue();
     const status = occupancy + counted <= OCCUPANCY_LIMIT ? "confirmed" : "waitlist";
-    const result = createStatements.insertRegistration.run(name, apartment, adults, childrenUnder5, children5Plus, counted, status, hashToken(editToken), timestamp, timestamp);
+    const result = createStatements.insertRegistration.run(name, apartment, 1, 0, 0, counted, status, hashToken(editToken), timestamp, timestamp, JSON.stringify(companions));
     id = Number(result.lastInsertRowid);
+    for (const item of foodItems) {
+      const foodResult = createStatements.insertRegistrationFood.run(name, apartment, item, counted, hashToken(editToken), timestamp, timestamp, id);
+      foodItemIds.push(Number(foodResult.lastInsertRowid));
+    }
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
   }
   broadcast("registrations", { changed: true });
-  return { id, status: db.prepare("SELECT status FROM registrations WHERE id = ?").get(id).status, editToken };
+  if (foodItemIds.length) broadcast("food", { changed: true });
+  return { id, status: db.prepare("SELECT status FROM registrations WHERE id = ?").get(id).status, editToken, foodItemIds };
 }
 
 function cancelRegistration(id, editToken) {
@@ -176,7 +198,7 @@ function cancelRegistration(id, editToken) {
   const expectedHash = hashToken(editToken);
   const timestamp = nowIso();
   let promoted;
-  db.exec("BEGIN");
+  db.exec("BEGIN IMMEDIATE");
   try {
     const row = createStatements.byRegistrationId.get(id);
     if (!row) throw { status: 404, message: "Cadastro nao encontrado." };
@@ -279,7 +301,13 @@ async function handleApi(req, res, url) {
     }
   }
   if (url.pathname === "/api/food" && method === "GET") {
-    const rows = db.prepare("SELECT * FROM food_items ORDER BY created_at DESC, id DESC").all();
+    const rows = db.prepare(`
+      SELECT food_items.*
+      FROM food_items
+      LEFT JOIN registrations ON registrations.id = food_items.registration_id
+      WHERE food_items.registration_id IS NULL OR registrations.status != 'cancelled'
+      ORDER BY food_items.created_at DESC, food_items.id DESC
+    `).all();
     return sendJson(res, 200, { items: rows.map(publicFood) });
   }
   if (url.pathname === "/api/food" && method === "POST") {

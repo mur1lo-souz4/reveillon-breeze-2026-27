@@ -22,7 +22,7 @@ body {
   background: var(--cream);
   -webkit-font-smoothing: antialiased;
 }
-button, input { font: inherit; }
+button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 
 .topbar {
@@ -103,6 +103,8 @@ button { cursor: pointer; }
 
 .tab-panel { display: none; max-width: 1180px; margin: 0 auto 60px; padding: 24px 0; }
 .tab-panel.active { display: block; }
+.tab-panel, .food-section { scroll-margin-top: 88px; }
+.food-section { margin-top: 28px; }
 .panel-heading { display: flex; align-items: end; justify-content: space-between; margin: 8px 0 20px; }
 .panel-heading h2 { margin: 4px 0 0; font-family: Georgia, "Times New Roman", serif; font-size: 34px; }
 .status-badge { padding: 8px 12px; border: 1px solid var(--gold); border-radius: 999px; color: var(--green-900); background: var(--white); font-size: 13px; font-weight: 800; }
@@ -142,7 +144,7 @@ button { cursor: pointer; }
 .field { display: flex; flex-direction: column; gap: 7px; color: var(--ink); font-size: 13px; font-weight: 800; }
 .field-wide { grid-column: 1 / -1; }
 .field-actions { justify-content: flex-end; }
-.field input {
+.field input, .field textarea {
   width: 100%;
   min-height: 46px;
   border: 1px solid #cbd7d3;
@@ -152,7 +154,8 @@ button { cursor: pointer; }
   color: var(--ink);
   outline: none;
 }
-.field input:focus { border-color: var(--green-700); box-shadow: 0 0 0 3px rgba(49,93,85,.10); }
+.field textarea { resize: vertical; }
+.field input:focus, .field textarea:focus { border-color: var(--green-700); box-shadow: 0 0 0 3px rgba(49,93,85,.10); }
 .form-note { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 .button {
   min-height: 46px;

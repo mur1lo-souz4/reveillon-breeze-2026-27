@@ -33,16 +33,11 @@ function escapeHtml(value) {
   return element.innerHTML;
 }
 
-function activateTab(name) {
-  $$(".tab-panel").forEach(panel => panel.classList.toggle("active", panel.id === name));
-  $$(".nav-button").forEach(button => button.classList.toggle("active", button.dataset.tab === name));
-  history.replaceState(null, "", `#${name}`);
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-$$("[data-tab]").forEach(button => button.addEventListener("click", event => {
+$$("[data-scroll]").forEach(button => button.addEventListener("click", event => {
   event.preventDefault();
-  activateTab(button.dataset.tab);
+  const target = document.getElementById(button.dataset.scroll);
+  target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  $$(".nav-button").forEach(item => item.classList.toggle("active", item === button));
 }));
 
 async function loadStatus() {
@@ -78,7 +73,8 @@ async function loadStatus() {
 
 $("#registration-form").addEventListener("submit", async event => {
   event.preventDefault();
-  const form = new FormData(event.currentTarget);
+  const formElement = event.currentTarget;
+  const form = new FormData(formElement);
   const submit = $("#registration-submit");
   submit.disabled = true;
   try {
@@ -88,17 +84,20 @@ $("#registration-form").addEventListener("submit", async event => {
       body: JSON.stringify({
         name: form.get("name"),
         apartment: form.get("apartment"),
-        adults: Number(form.get("adults")),
-        childrenUnder5: Number(form.get("childrenUnder5")),
-        children5Plus: Number(form.get("children5Plus")),
+        companions: form.get("companions"),
+        foodItems: form.get("foodItems"),
       }),
     });
     localTokens.registrations[data.id] = data.editToken;
+    for (const id of data.foodItemIds || []) localTokens.food[id] = data.editToken;
     saveTokens();
-    event.currentTarget.reset();
-    event.currentTarget.elements.adults.value = 1;
-    toast(data.status === "confirmed" ? "Inscricao confirmada!" : "Cadastro incluido na lista de espera.");
+    formElement.reset();
+    const statusMessage = data.status === "confirmed" ? "Inscricao confirmada!" : "Cadastro incluido na lista de espera.";
+    toast(data.foodItemIds && data.foodItemIds.length
+      ? `${statusMessage} Comidas/bebidas cadastradas.`
+      : statusMessage);
     await loadStatus();
+    await loadFood();
   } catch (error) {
     toast(error.message);
   } finally {
@@ -143,58 +142,24 @@ async function loadFood() {
   }
 }
 
-$("#food-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  const form = new FormData(event.currentTarget);
-  const id = form.get("id");
-  const payload = { name: form.get("name"), apartment: form.get("apartment"), item: form.get("item"), people: Number(form.get("people")) };
-  try {
-    if (id) {
-      await api(`/api/food/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, editToken: localTokens.food[id] }),
-      });
-      toast("Registro atualizado.");
-      resetFoodForm();
-    } else {
-      const data = await api("/api/food", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      localTokens.food[data.id] = data.editToken;
-      saveTokens();
-      toast("Alimento ou bebida adicionado.");
-      event.currentTarget.reset();
-      event.currentTarget.elements.people.value = 1;
-    }
-    await loadFood();
-  } catch (error) {
-    toast(error.message);
-  }
-});
-
 async function startFoodEdit(id) {
   const data = await api("/api/food");
   const row = data.items.find(item => item.id === id);
   if (!row) return;
-  const form = $("#food-form");
-  form.elements.id.value = id;
-  form.elements.name.value = row.name;
-  form.elements.apartment.value = row.apartment;
-  form.elements.item.value = row.item;
-  form.elements.people.value = row.people;
-  $("#food-submit").textContent = "Salvar alteracoes";
-  $("#food-cancel").hidden = false;
-  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  const item = prompt("Comida ou bebida:", row.item);
+  if (item === null || !item.trim()) return;
+  try {
+    await api(`/api/food/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: row.name, apartment: row.apartment, item, people: row.people, editToken: localTokens.food[id] }),
+    });
+    toast("Registro atualizado.");
+    await loadFood();
+  } catch (error) {
+    toast(error.message);
+  }
 }
-
-function resetFoodForm() {
-  const form = $("#food-form");
-  form.reset();
-  form.elements.id.value = "";
-  form.elements.people.value = 1;
-  $("#food-submit").textContent = "Adicionar à lista";
-  $("#food-cancel").hidden = true;
-}
-$("#food-cancel").addEventListener("click", resetFoodForm);
 
 async function deleteFood(id) {
   if (!confirm("Deseja excluir este registro?")) return;
@@ -213,8 +178,6 @@ async function deleteFood(id) {
   }
 }
 
-const initialTab = location.hash.replace("#", "");
-activateTab(["inscricoes", "comidas"].includes(initialTab) ? initialTab : "inscricoes");
 loadStatus();
 loadFood();
 

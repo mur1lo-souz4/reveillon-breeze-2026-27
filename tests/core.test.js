@@ -21,7 +21,8 @@ function openDatabase() {
       status TEXT NOT NULL,
       edit_token_hash TEXT NOT NULL,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      companions_json TEXT NOT NULL DEFAULT '[]'
     );
     CREATE TABLE food_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -31,30 +32,32 @@ function openDatabase() {
       people INTEGER NOT NULL,
       edit_token_hash TEXT NOT NULL,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      registration_id INTEGER REFERENCES registrations(id)
     );
   `);
   return { db, file };
 }
 
-test("contagem exclui menores de 5 anos e respeita o limite", () => {
+test("responsavel e acompanhantes contam para o limite de vagas", () => {
   const { db, file } = openDatabase();
-  const insert = db.prepare("INSERT INTO registrations (name, apartment, adults, children_under5, children_5_plus, counted, status, edit_token_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  const insert = db.prepare("INSERT INTO registrations (name, apartment, adults, children_under5, children_5_plus, counted, status, edit_token_hash, created_at, updated_at, companions_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
   const occupancy = db.prepare("SELECT COALESCE(SUM(counted), 0) AS total FROM registrations WHERE status = 'confirmed'");
   const now = new Date().toISOString();
 
-  const register = (adults, under5, plus5) => {
-    const counted = adults + plus5;
+  const register = companions => {
+    const counted = companions.length + 1;
     const total = occupancy.get().total;
     const status = total + counted <= 80 ? "confirmed" : "waitlist";
-    insert.run("Morador", "104 Wood", adults, under5, plus5, counted, status, "hash", now, now);
+    insert.run("Morador", "104 Wood", 1, 0, 0, counted, status, "hash", now, now, JSON.stringify(companions));
   };
 
-  register(40, 8, 40);
+  register(Array.from({ length: 79 }, (_, index) => `Acompanhante ${index + 1}`));
   assert.equal(occupancy.get().total, 80);
-  register(1, 10, 0);
+  register([]);
   assert.equal(db.prepare("SELECT COUNT(*) AS total FROM registrations WHERE status = 'waitlist'").get().total, 1);
   assert.equal(db.prepare("SELECT COUNT(*) AS total FROM registrations WHERE status = 'confirmed'").get().total, 1);
+  assert.equal(db.prepare("SELECT json_array_length(companions_json) AS total FROM registrations WHERE status = 'confirmed'").get().total, 79);
   db.close();
   fs.rmSync(file, { force: true });
 });
@@ -103,6 +106,34 @@ test("comidas e bebidas permite cadastrar editar e excluir", () => {
   assert.equal(db.prepare("SELECT item FROM food_items WHERE id = ?").get(id).item, "Lasanha de frango");
   db.prepare("DELETE FROM food_items WHERE id = ?").run(id);
   assert.equal(db.prepare("SELECT COUNT(*) AS total FROM food_items").get().total, 0);
+  db.close();
+  fs.rmSync(file, { force: true });
+});
+
+test("comidas da inscricao ficam associadas ao grupo e somem ao cancelar", () => {
+  const { db, file } = openDatabase();
+  const now = new Date().toISOString();
+  const registration = db.prepare(`
+    INSERT INTO registrations (name, apartment, adults, children_under5, children_5_plus, counted, status, edit_token_hash, created_at, updated_at, companions_json)
+    VALUES (?, ?, 1, 0, 0, ?, 'confirmed', ?, ?, ?, ?)
+  `).run("Morador", "104 Wood", 3, "hash", now, now, JSON.stringify(["Acompanhante 1", "Acompanhante 2"]));
+  db.prepare(`
+    INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, registration_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run("Morador", "104 Wood", "Lasanha", 3, "hash", now, now, registration.lastInsertRowid);
+
+  const visibleFoods = () => db.prepare(`
+    SELECT food_items.item, food_items.people
+    FROM food_items
+    LEFT JOIN registrations ON registrations.id = food_items.registration_id
+    WHERE food_items.registration_id IS NULL OR registrations.status != 'cancelled'
+  `).all();
+  const activeItems = visibleFoods();
+  assert.equal(activeItems.length, 1);
+  assert.equal(activeItems[0].item, "Lasanha");
+  assert.equal(activeItems[0].people, 3);
+  db.prepare("UPDATE registrations SET status = 'cancelled' WHERE id = ?").run(registration.lastInsertRowid);
+  assert.equal(visibleFoods().length, 0);
   db.close();
   fs.rmSync(file, { force: true });
 });

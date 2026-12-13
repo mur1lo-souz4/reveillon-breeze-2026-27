@@ -10,13 +10,13 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" data-tab="inscricoes" aria-label="Ir para inscrições">
+    <a class="brand" href="#inscricoes" data-scroll="inscricoes" aria-label="Ir para inscrições">
       <span class="brand-mark">BR</span>
       <span>Breeze Residence</span>
     </a>
     <nav class="nav" aria-label="Navegação principal">
-      <button class="nav-button active" data-tab="inscricoes">Inscrições</button>
-      <button class="nav-button" data-tab="comidas">Comidas e Bebidas</button>
+      <button class="nav-button active" data-scroll="inscricoes">Inscrições</button>
+      <button class="nav-button" data-scroll="comidas-section">Comidas e Bebidas</button>
     </nav>
   </header>
 
@@ -62,16 +62,13 @@
             <label class="field">Apto/Torre
               <input name="apartment" required maxlength="60" placeholder="Ex.: 104 Wood">
             </label>
-            <label class="field">Adultos
-              <input name="adults" type="number" min="0" max="80" value="1" inputmode="numeric">
+            <label class="field field-wide">Acompanhantes com 5 anos ou mais
+              <textarea name="companions" rows="3" maxlength="800" placeholder="Um nome por linha"></textarea>
             </label>
-            <label class="field">Crianças menores de 5 anos
-              <input name="childrenUnder5" type="number" min="0" max="80" value="0" inputmode="numeric">
+            <label class="field field-wide">Comidas e bebidas para compartilhar
+              <textarea name="foodItems" rows="3" maxlength="2000" placeholder="Opcional; um item por linha. Ex.: Lasanha&#10;Suco"></textarea>
             </label>
-            <label class="field">Crianças com 5 anos ou mais
-              <input name="children5Plus" type="number" min="0" max="80" value="0" inputmode="numeric">
-            </label>
-            <p class="form-note field-wide">Somente adultos e crianças a partir de 5 anos contam para as 80 vagas.</p>
+            <p class="form-note field-wide">O responsável e cada acompanhante informado contam para as vagas. Crianças menores de 5 anos não precisam ser informadas nem entram na contagem.</p>
             <button id="registration-submit" class="button primary field-wide" type="submit">Cadastrar participação</button>
           </form>
         </article>
@@ -92,49 +89,27 @@
           <div id="waitlist-list" class="people-list"></div>
         </article>
       </div>
-    </section>
 
-    <section id="comidas" class="tab-panel" aria-labelledby="comidas-title">
-      <div class="panel-heading">
-        <div>
-          <p class="eyebrow">Contribuição coletiva</p>
-          <h2 id="comidas-title">Comidas e Bebidas</h2>
+      <section id="comidas-section" class="food-section" aria-labelledby="comidas-title">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Contribuição coletiva</p>
+            <h2 id="comidas-title">Comidas e Bebidas</h2>
+          </div>
         </div>
-      </div>
-      <div class="section-grid single-first">
-        <article class="card">
-          <h3>O que vamos levar</h3>
-          <form id="food-form" class="form-grid">
-            <input type="hidden" name="editToken">
-            <input type="hidden" name="id">
-            <label class="field">Nome do morador
-              <input name="name" required maxlength="100" autocomplete="name" placeholder="Seu nome">
-            </label>
-            <label class="field">Apto/Torre
-              <input name="apartment" required maxlength="60" placeholder="Ex.: 103 F">
-            </label>
-            <label class="field field-wide">Prato de comida ou bebida
-              <input name="item" required maxlength="200" placeholder="Ex.: Lasanha">
-            </label>
-            <label class="field">Pessoas do apartamento
-              <input name="people" type="number" min="1" max="80" value="1" inputmode="numeric">
-            </label>
-            <div class="field field-actions">
-              <button class="button primary" type="submit" id="food-submit">Adicionar à lista</button>
-              <button class="button secondary" type="button" id="food-cancel" hidden>Cancelar edição</button>
-            </div>
-          </form>
-        </article>
         <article class="card table-card">
-          <h3>Lista compartilhada</h3>
+          <div class="card-heading">
+            <h3>Lista compartilhada</h3>
+            <span class="form-note">Cada item fica associado ao Apto/Torre informado na inscrição.</span>
+          </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th>Pessoas</th><th></th></tr></thead>
+              <thead><tr><th>Morador</th><th>Apto/Torre</th><th>Comida/Bebida</th><th>Pessoas</th><th></th></tr></thead>
               <tbody id="food-list"></tbody>
             </table>
           </div>
         </article>
-      </div>
+      </section>
     </section>
 
   </main>

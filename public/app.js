@@ -265,25 +265,67 @@ async function loadFood() {
 }
 
 async function startFoodEdit(id) {
-  const data = await api("/api/food");
-  const row = data.items.find(item => item.id === id);
-  if (!row) return;
-  const editToken = prompt("Informe a chave de gerenciamento deste registro:");
-  if (!editToken) return;
-  const item = prompt("Comida ou bebida:", row.item);
-  if (item === null || !item.trim()) return;
   try {
-    await api(`/api/food/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: row.name, apartment: row.apartment, item, people: row.people, editToken }),
-    });
-    toast("Registro atualizado.");
-    await loadFood();
+    const data = await api("/api/food");
+    const row = data.items.find(item => item.id === id);
+    if (!row || !row.canManage) {
+      toast("Este registro não está disponível para edição neste dispositivo.");
+      await loadFood();
+      return;
+    }
+    editingFood = row;
+    $("#food-edit-item").value = row.item;
+    $("#food-edit-token").value = "";
+    $("#food-edit-dialog").showModal();
+    $("#food-edit-item").focus();
   } catch (error) {
     toast(error.message);
   }
 }
+
+let editingFood = null;
+
+$("#food-edit-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!editingFood) return;
+  const form = new FormData(event.currentTarget);
+  const item = String(form.get("item") || "").trim();
+  const editToken = String(form.get("editToken") || "");
+  if (!item) {
+    const itemField = $("#food-edit-item");
+    itemField.setCustomValidity("Informe a comida ou bebida.");
+    itemField.reportValidity();
+    return;
+  }
+  const row = editingFood;
+  const submit = $("#food-edit-submit");
+  submit.disabled = true;
+  try {
+    await api(`/api/food/${row.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: row.name, apartment: row.apartment, item, people: row.people, editToken }),
+    });
+    $("#food-edit-dialog").close();
+    toast("Registro atualizado.");
+    await loadFood();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+$("#food-edit-item").addEventListener("input", event => event.currentTarget.setCustomValidity(""));
+$("#food-edit-cancel").addEventListener("click", () => $("#food-edit-dialog").close());
+$("#food-edit-dialog").addEventListener("click", event => {
+  if (event.target === event.currentTarget) event.currentTarget.close();
+});
+$("#food-edit-dialog").addEventListener("close", () => {
+  editingFood = null;
+  $("#food-edit-item").value = "";
+  $("#food-edit-token").value = "";
+});
 
 async function deleteFood(id) {
   if (!confirm("Deseja excluir este registro?")) return;

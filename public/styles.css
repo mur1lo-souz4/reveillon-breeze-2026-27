@@ -199,6 +199,23 @@ tr:last-child td { border-bottom: 0; }
 .row-actions { display: flex; justify-content: flex-end; gap: 4px; }
 .icon-button { min-width: 34px; min-height: 34px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: var(--green-900); }
 
+.edit-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 16px 40px rgba(23, 58, 53, .18);
+}
+.edit-dialog::backdrop { background: rgba(16, 31, 28, .45); }
+.edit-dialog-form { display: grid; gap: 16px; padding: 24px; }
+.edit-dialog-form h2 { margin: 0; color: var(--green-900); font-family: Georgia, "Times New Roman", serif; font-size: 24px; }
+.edit-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
 .toast {
   position: fixed;
@@ -246,6 +263,9 @@ tr:last-child td { border-bottom: 0; }
   .field-wide { grid-column: auto; }
   .management-key-controls { grid-template-columns: 1fr 1fr; }
   .management-key-controls input { grid-column: 1 / -1; }
+  .edit-dialog-form { padding: 20px 16px; }
+  .edit-dialog-actions { flex-direction: column-reverse; }
+  .edit-dialog-actions .button { width: 100%; }
   table { min-width: 620px; }
 }
 

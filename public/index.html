@@ -126,6 +126,23 @@
 
   </main>
 
+  <dialog id="food-edit-dialog" class="edit-dialog" aria-labelledby="food-edit-title">
+    <form id="food-edit-form" class="edit-dialog-form">
+      <h2 id="food-edit-title">Editar comida ou bebida</h2>
+      <label class="field">Comida/Bebida
+        <input id="food-edit-item" name="item" required maxlength="200" autocomplete="off">
+      </label>
+      <label class="field">Chave de gerenciamento
+        <input id="food-edit-token" name="editToken" type="password" required autocomplete="new-password">
+      </label>
+      <p class="form-note">A chave confirma que este registro pertence a você. Ela não será salva.</p>
+      <div class="edit-dialog-actions">
+        <button id="food-edit-cancel" class="button secondary" type="button">Cancelar</button>
+        <button id="food-edit-submit" class="button primary" type="submit">Salvar alterações</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/app.js"></script>
 </body>

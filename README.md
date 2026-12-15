@@ -25,4 +25,8 @@ O esquema é inicializado sem apagar tabelas existentes. Se já houver inscriç�
 
 ## Gerenciamento dos próprios registros
 
-Sem contas de usuário, cada inscrição recebe uma chave de gerenciamento aleatória, mostrada uma única vez após o cadastro. A chave não é salva pelo site: copie-a e guarde-a fora do navegador. Para alterar um item ou cancelar a inscrição, será necessário informar a chave e usar o mesmo aparelho e perfil do navegador. Assim, compartilhar o perfil do navegador não basta para alterar registros sem a chave. Não há recuperação da chave perdida.
+Como os participantes não têm contas individuais, cada inscrição recebe uma chave de gerenciamento aleatória, mostrada uma única vez após o cadastro. A chave não é salva pelo site: copie-a e guarde-a fora do navegador. Para alterar um item ou cancelar a inscrição, será necessário informar a chave e usar o mesmo aparelho e perfil do navegador. Assim, compartilhar o perfil do navegador não basta para alterar registros sem a chave. Não há recuperação da chave perdida.
+
+## Administração
+
+A área restrita fica em `/admin`. Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD` e `ADMIN_SESSION_SECRET` como variáveis de ambiente do servidor (na Vercel, configure-as como Production secrets e faça um novo deploy). Use uma senha com pelo menos 12 caracteres e um segredo de sessão aleatório com pelo menos 32 caracteres. Para autorizar contas adicionais com senhas independentes, configure `ADMIN_ADDITIONAL_USERS` como um secret JSON array, por exemplo `[{"email":"admin@example.com","password":"uma-senha-forte-com-12+"}]`. Não salve credenciais no repositório nem as envie em mensagens. As contas autorizadas podem ver os nomes dos acompanhantes, cancelar inscrições, excluir itens de comida/bebida e limpar todas as inscrições e os itens associados. A limpeza pede confirmação explícita e é permanente. Os nomes de acompanhantes não são mais expostos na lista pública.

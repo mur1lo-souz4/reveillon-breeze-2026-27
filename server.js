@@ -5,6 +5,13 @@ const crypto = require("node:crypto");
 const { pathToFileURL } = require("node:url");
 const { createClient } = require("@libsql/client");
 const { canManageRecord } = require("./lib/record-ownership");
+const {
+  SESSION_TTL_MS,
+  createAdminSession,
+  getAdminSessionEmail,
+  getAdminConfig,
+  verifyAdminCredentials,
+} = require("./lib/admin-auth");
 
 const PORT = Number(process.env.PORT || 3000);
 const DATABASE_PATH = process.env.DATABASE_PATH
@@ -16,8 +23,12 @@ const storageReady = !process.env.VERCEL || useTurso;
 const PUBLIC_DIR = path.join(__dirname, "public");
 const INSCRIPTION_OPEN_AT = process.env.INSCRIPTION_OPEN_AT
   ? new Date(process.env.INSCRIPTION_OPEN_AT).getTime()
-  : new Date("2026-12-13T16:00:00-03:00").getTime();
+  : new Date("2026-12-15T08:00:00-03:00").getTime();
 const OCCUPANCY_LIMIT = 80;
+const ADMIN_SESSION_COOKIE = "breeze_admin_session";
+const ADMIN_LOGIN_LIMIT = 10;
+const ADMIN_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const adminLoginAttempts = new Map();
 
 fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 if (!useTurso) fs.mkdirSync(path.dirname(DATABASE_PATH), { recursive: true });
@@ -147,6 +158,72 @@ function sendJson(res, status, data, extraHeaders = {}) {
   res.end(JSON.stringify(data));
 }
 
+function adminSessionFromRequest(req) {
+  const cookies = String(req.headers.cookie || "").split(";");
+  const entry = cookies.map(cookie => cookie.trim()).find(cookie => cookie.startsWith(`${ADMIN_SESSION_COOKIE}=`));
+  if (!entry) return "";
+  try {
+    return decodeURIComponent(entry.slice(ADMIN_SESSION_COOKIE.length + 1));
+  } catch {
+    return "";
+  }
+}
+
+function isAdminRequest(req, config = getAdminConfig()) {
+  return Boolean(config && getAdminSessionEmail(adminSessionFromRequest(req), config));
+}
+
+function adminCookie(req, session, maxAge = Math.floor(SESSION_TTL_MS / 1000)) {
+  const secure = process.env.VERCEL || req.headers["x-forwarded-proto"] === "https";
+  return `${ADMIN_SESSION_COOKIE}=${encodeURIComponent(session)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+}
+
+function loginRateLimitKey(req) {
+  return String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+}
+
+function checkAdminLoginRateLimit(req, now = Date.now()) {
+  const key = loginRateLimitKey(req);
+  const attempt = adminLoginAttempts.get(key);
+  if (!attempt || attempt.resetAt <= now) {
+    adminLoginAttempts.set(key, { count: 0, resetAt: now + ADMIN_LOGIN_WINDOW_MS });
+    return true;
+  }
+  if (attempt.count >= ADMIN_LOGIN_LIMIT) return false;
+  return true;
+}
+
+function recordAdminLoginFailure(req, now = Date.now()) {
+  const key = loginRateLimitKey(req);
+  const attempt = adminLoginAttempts.get(key);
+  if (attempt && attempt.resetAt > now) attempt.count += 1;
+  else adminLoginAttempts.set(key, { count: 1, resetAt: now + ADMIN_LOGIN_WINDOW_MS });
+  if (adminLoginAttempts.size > 2000) {
+    for (const [entryKey, entry] of adminLoginAttempts) {
+      if (entry.resetAt <= now) adminLoginAttempts.delete(entryKey);
+    }
+  }
+}
+
+function adminRegistration(row) {
+  let companions = [];
+  try {
+    companions = JSON.parse(row.companions_json || "[]");
+  } catch (error) {
+    console.error("Invalid companions_json for registration", row.id, error);
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    apartment: row.apartment,
+    status: row.status,
+    counted: row.counted,
+    companions,
+    companionCount: Math.max(row.counted - 1, 0),
+    createdAt: row.created_at,
+  };
+}
+
 function cleanText(value, max = 120) {
   if (typeof value !== "string") return "";
   return value.trim().replace(/\s+/g, " ").slice(0, max);
@@ -252,16 +329,20 @@ async function createRegistration(body, deviceIdHash) {
 }
 
 async function cancelRegistration(id, editToken, deviceIdHash) {
+  return cancelRegistrationWithAuthorization(id, editToken, deviceIdHash, false);
+}
+
+async function cancelRegistrationWithAuthorization(id, editToken, deviceIdHash, isAdmin) {
   const timestamp = nowIso();
   let promoted;
   const transaction = await db.transaction("write");
   try {
     const row = await one(createStatements.byRegistrationId, [id], transaction);
     if (!row) throw { status: 404, message: "Cadastro nao encontrado." };
-    if (!canManageRecord(row, deviceIdHash, hashEditToken(editToken))) {
+    if (!isAdmin && !canManageRecord(row, deviceIdHash, hashEditToken(editToken))) {
       throw { status: 403, message: "Chave de gerenciamento incorreta ou cadastro de outro dispositivo." };
     }
-    if (!row.device_id_hash) {
+    if (!isAdmin && !row.device_id_hash) {
       await run("UPDATE registrations SET device_id_hash = ? WHERE id = ? AND device_id_hash = ''", [deviceIdHash, id], transaction);
     }
     if (row.status === "cancelled") throw { status: 409, message: "Cadastro ja cancelado." };
@@ -363,6 +444,86 @@ async function handleApi(req, res, url) {
   if (!storageReady && ["POST", "PUT", "DELETE"].includes(method)) {
     return sendJson(res, 503, { error: "Armazenamento persistente ainda nao esta configurado." });
   }
+  if (url.pathname === "/api/admin/session" && method === "GET") {
+    const config = getAdminConfig();
+    const email = config && getAdminSessionEmail(adminSessionFromRequest(req), config);
+    return sendJson(res, 200, {
+      configured: Boolean(config),
+      authenticated: Boolean(email),
+      email,
+    });
+  }
+  if (url.pathname === "/api/admin/login" && method === "POST") {
+    const config = getAdminConfig();
+    if (!config) return sendJson(res, 503, { error: "A conta administrativa ainda não foi configurada." });
+    if (!checkAdminLoginRateLimit(req)) return sendJson(res, 429, { error: "Muitas tentativas. Tente novamente em 15 minutos." });
+    const body = await readJson(req);
+    if (!verifyAdminCredentials(body.email, body.password, config)) {
+      recordAdminLoginFailure(req);
+      return sendJson(res, 401, { error: "E-mail ou senha incorretos." });
+    }
+    adminLoginAttempts.delete(loginRateLimitKey(req));
+    const email = body.email.trim().toLowerCase();
+    const session = createAdminSession(email, config.sessionSecret);
+    return sendJson(res, 200, { authenticated: true, email }, {
+      "Set-Cookie": adminCookie(req, session),
+    });
+  }
+  if (url.pathname === "/api/admin/logout" && method === "POST") {
+    return sendJson(res, 200, { authenticated: false }, {
+      "Set-Cookie": adminCookie(req, "", 0),
+    });
+  }
+  if (url.pathname.startsWith("/api/admin/") && !isAdminRequest(req)) {
+    return sendJson(res, 401, { error: "Entre na conta administrativa para continuar." });
+  }
+  if (url.pathname === "/api/admin/registrations" && method === "GET") {
+    const rows = await all("SELECT id, name, apartment, status, counted, companions_json, created_at FROM registrations WHERE status != 'cancelled' ORDER BY status DESC, created_at ASC, id ASC");
+    return sendJson(res, 200, { registrations: rows.map(adminRegistration) });
+  }
+  if (url.pathname === "/api/admin/food" && method === "GET") {
+    const rows = await all(`
+      SELECT food_items.id, food_items.name, food_items.apartment, food_items.item,
+        food_items.people, food_items.registration_id, food_items.created_at
+      FROM food_items
+      LEFT JOIN registrations ON registrations.id = food_items.registration_id
+      WHERE food_items.registration_id IS NULL OR registrations.status != 'cancelled'
+      ORDER BY food_items.created_at DESC, food_items.id DESC
+    `);
+    return sendJson(res, 200, { items: rows });
+  }
+  if (url.pathname === "/api/admin/registrations/clear" && method === "POST") {
+    const transaction = await db.transaction("write");
+    try {
+      await run("DELETE FROM food_items WHERE registration_id IS NOT NULL", [], transaction);
+      await run("DELETE FROM registrations", [], transaction);
+      await transaction.commit();
+    } catch (error) {
+      if (!transaction.closed) await transaction.rollback();
+      throw error;
+    } finally {
+      transaction.close();
+    }
+    broadcast("registrations", { changed: true });
+    broadcast("food", { changed: true });
+    return sendJson(res, 200, { cleared: true });
+  }
+  const adminCancelMatch = url.pathname.match(/^\/api\/admin\/registrations\/(\d+)\/cancel$/);
+  if (adminCancelMatch && method === "POST") {
+    return sendJson(res, 200, await cancelRegistrationWithAuthorization(
+      Number(adminCancelMatch[1]),
+      "",
+      "",
+      true,
+    ));
+  }
+  const adminFoodMatch = url.pathname.match(/^\/api\/admin\/food\/(\d+)$/);
+  if (adminFoodMatch && method === "DELETE") {
+    const result = await run("DELETE FROM food_items WHERE id = ?", [Number(adminFoodMatch[1])]);
+    if (Number(result.rowsAffected) === 0) return sendJson(res, 404, { error: "Registro não encontrado." });
+    broadcast("food", { changed: true });
+    return sendJson(res, 200, { deleted: true });
+  }
   if (url.pathname === "/api/status" && method === "GET") {
     const occupancy = await occupancyValue();
     const deviceIdHash = requestDeviceHash(req, false);
@@ -379,7 +540,7 @@ async function handleApi(req, res, url) {
     });
   }
   if (url.pathname === "/api/registrations" && method === "POST") {
-    if (Date.now() < INSCRIPTION_OPEN_AT) return sendJson(res, 403, { error: "As inscricoes abrem em 13/12/2026, as 16h." });
+    if (Date.now() < INSCRIPTION_OPEN_AT) return sendJson(res, 403, { error: "As inscrições abrem em 15/12/2026, às 08h." });
     try {
       const body = await readJson(req);
       return sendJson(res, 201, await createRegistration(body, requestDeviceHash(req)));
@@ -390,6 +551,7 @@ async function handleApi(req, res, url) {
   }
   const companionsMatch = url.pathname.match(/^\/api\/registrations\/(\d+)\/companions$/);
   if (companionsMatch && method === "GET") {
+    if (!isAdminRequest(req)) return sendJson(res, 403, { error: "Os nomes dos acompanhantes são visíveis apenas para a administração." });
     const row = await one("SELECT companions_json, counted FROM registrations WHERE id = ? AND status != 'cancelled'", [Number(companionsMatch[1])]);
     if (!row) return sendJson(res, 404, { error: "Cadastro nao encontrado." });
     return sendJson(res, 200, {
@@ -450,7 +612,7 @@ const server = http.createServer(async (req, res) => {
   try {
     await databaseReady;
     if (url.pathname.startsWith("/api/")) await handleApi(req, res, url);
-    else serveStatic(req, res, url.pathname);
+    else serveStatic(req, res, url.pathname === "/admin" || url.pathname === "/admin/" ? "/admin.html" : url.pathname);
   } catch (error) {
     console.error(error);
     if (!res.headersSent) sendJson(res, 500, { error: "Erro interno do servidor." });

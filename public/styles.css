@@ -59,6 +59,9 @@ button { cursor: pointer; }
 }
 .nav { display: flex; gap: 4px; }
 .nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -68,6 +71,7 @@ button { cursor: pointer; }
   font-weight: 700;
 }
 .nav-button.active { color: var(--green-900); border-bottom-color: var(--gold); }
+.admin-link { color: var(--green-700); text-decoration: none; }
 
 .hero {
   max-width: 1180px;
@@ -191,6 +195,25 @@ button { cursor: pointer; }
 .companion-details p { margin: 6px 0 0; font-size: 12px; }
 .cancel-button { border: 0; padding: 4px 0; background: transparent; color: var(--danger); font-size: 12px; }
 .empty { margin: 18px 0 4px; color: var(--muted); text-align: center; }
+.privacy-note { margin: 16px 0 0; text-align: center; }
+.admin-main { max-width: 1180px; margin: 0 auto 60px; padding: 0 12px; }
+.admin-hero { margin-top: 20px; }
+.admin-hero .hero-subtitle { margin-bottom: 0; }
+.admin-login-card { max-width: 440px; margin: 24px auto; }
+.admin-login-card h2 { margin: 0 0 16px; font-family: Georgia, "Times New Roman", serif; }
+.admin-heading { margin-top: 28px; }
+.admin-heading .button { flex: 0 0 auto; }
+.admin-card { margin: 16px 0; }
+.admin-card > .form-note { margin: 10px 0 16px; }
+.danger-button { min-height: 40px; border: 1px solid #e6c2bf; border-radius: 7px; padding: 8px 12px; background: #fff8f7; color: var(--danger); font-weight: 800; }
+.admin-list { display: grid; gap: 12px; margin-top: 16px; }
+.admin-registration { padding: 16px 0; border-top: 1px solid var(--line); }
+.admin-registration .card-heading > div { display: grid; gap: 4px; }
+.admin-registration .card-heading > div span { color: var(--muted); font-size: 13px; }
+.admin-status { color: var(--green-700); font-size: 12px; font-weight: 800; }
+.admin-companion-section { margin: 14px 0; padding: 12px; border-radius: 7px; background: var(--green-100); font-size: 13px; }
+.admin-companions { margin: 8px 0 0; padding-left: 20px; }
+.admin-companions li + li { margin-top: 4px; }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
@@ -267,6 +290,9 @@ tr:last-child td { border-bottom: 0; }
   .edit-dialog-form { padding: 20px 16px; }
   .edit-dialog-actions { flex-direction: column-reverse; }
   .edit-dialog-actions .button { width: 100%; }
+  .admin-heading { align-items: center; }
+  .admin-card .card-heading { align-items: flex-start; gap: 10px; }
+  .danger-button { max-width: 150px; }
   table { min-width: 620px; }
 }
 

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173a35">
+  <title>Administração | Réveillon Breeze Residence</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Voltar para o site">
+      <span class="brand-mark">BR</span>
+      <span>Breeze Residence</span>
+    </a>
+    <a class="nav-button" href="/">Voltar ao evento</a>
+  </header>
+
+  <main class="admin-main">
+    <section class="hero admin-hero">
+      <p class="eyebrow">Área restrita</p>
+      <h1>Administração</h1>
+      <p class="hero-subtitle">Réveillon Breeze Residence 2027</p>
+    </section>
+
+    <section id="admin-login-section" class="card admin-login-card">
+      <h2>Entrar</h2>
+      <p id="admin-setup-note" class="form-note" hidden>A conta administrativa ainda não foi configurada no ambiente de produção.</p>
+      <form id="admin-login-form" class="form-grid">
+        <label class="field field-wide">E-mail
+          <input name="email" type="email" required autocomplete="username" value="mlyses@gmail.com">
+        </label>
+        <label class="field field-wide">Senha
+          <input name="password" type="password" required autocomplete="current-password">
+        </label>
+        <button id="admin-login-submit" class="button primary field-wide" type="submit">Entrar na administração</button>
+      </form>
+    </section>
+
+    <section id="admin-dashboard" hidden>
+      <div class="panel-heading admin-heading">
+        <div>
+          <p class="eyebrow">Acesso autorizado</p>
+          <h2 id="admin-account-label">Administração</h2>
+        </div>
+        <button id="admin-logout" class="button secondary" type="button">Sair</button>
+      </div>
+
+      <article class="card admin-card">
+        <div class="card-heading">
+          <h3>Inscrições ativas</h3>
+          <button id="clear-registrations" class="button danger-button" type="button">Limpar inscrições</button>
+        </div>
+        <p class="form-note">Os nomes dos acompanhantes são exibidos somente nesta área protegida. Limpar remove todas as inscrições e as comidas/bebidas vinculadas a elas.</p>
+        <div id="admin-registrations" class="admin-list"></div>
+      </article>
+
+      <article class="card admin-card">
+        <div class="card-heading">
+          <h3>Comidas e bebidas</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th>Pessoas</th><th></th></tr></thead>
+            <tbody id="admin-food-list"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/admin.js"></script>
+</body>
+</html>

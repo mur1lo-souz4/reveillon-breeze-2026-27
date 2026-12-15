@@ -1,0 +1,169 @@
+const $ = selector => document.querySelector(selector);
+const $$ = selector => [...document.querySelectorAll(selector)];
+
+function toast(message) {
+  const element = $("#toast");
+  element.textContent = message;
+  element.classList.add("show");
+  clearTimeout(toast.timeout);
+  toast.timeout = setTimeout(() => element.classList.remove("show"), 3500);
+}
+
+function escapeHtml(value) {
+  const element = document.createElement("div");
+  element.textContent = String(value);
+  return element.innerHTML;
+}
+
+async function adminApi(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    credentials: "same-origin",
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...options.headers,
+    },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Não foi possível concluir a operação.");
+  return data;
+}
+
+function showLogin(configured = true) {
+  $("#admin-login-section").hidden = false;
+  $("#admin-dashboard").hidden = true;
+  $("#admin-setup-note").hidden = configured;
+  $("#admin-login-submit").disabled = !configured;
+}
+
+function registrationCard(row) {
+  const names = row.companions.length
+    ? `<ul class="admin-companions">${row.companions.map(name => `<li>${escapeHtml(name)}</li>`).join("")}</ul>`
+    : '<p class="form-note">Nenhum nome de acompanhante informado.</p>';
+  return `
+    <article class="admin-registration">
+      <div class="card-heading">
+        <div>
+          <strong>${escapeHtml(row.name)}</strong>
+          <span>${escapeHtml(row.apartment)} · ${row.counted} ${row.counted === 1 ? "pessoa" : "pessoas"}</span>
+        </div>
+        <span class="admin-status">${row.status === "confirmed" ? "Confirmada" : "Lista de espera"}</span>
+      </div>
+      <div class="admin-companion-section">
+        <strong>Acompanhantes (${row.companionCount})</strong>
+        ${names}
+      </div>
+      <button class="icon-button" type="button" data-admin-cancel="${row.id}">Desinscrever</button>
+    </article>`;
+}
+
+async function loadAdminData() {
+  const [registrationData, foodData] = await Promise.all([
+    adminApi("/api/admin/registrations"),
+    adminApi("/api/admin/food"),
+  ]);
+  $("#admin-registrations").innerHTML = registrationData.registrations.length
+    ? registrationData.registrations.map(registrationCard).join("")
+    : '<p class="empty">Nenhuma inscrição ativa.</p>';
+  $("#admin-food-list").innerHTML = foodData.items.length
+    ? foodData.items.map(row => `<tr>
+        <td>${escapeHtml(row.name)}</td>
+        <td>${escapeHtml(row.apartment)}</td>
+        <td>${escapeHtml(row.item)}</td>
+        <td>${row.people}</td>
+        <td><button class="icon-button" type="button" data-admin-food-delete="${row.id}">Excluir</button></td>
+      </tr>`).join("")
+    : '<tr><td colspan="5" class="empty">Nenhum item cadastrado.</td></tr>';
+  $$("[data-admin-cancel]").forEach(button => button.addEventListener("click", () => cancelRegistration(Number(button.dataset.adminCancel))));
+  $$("[data-admin-food-delete]").forEach(button => button.addEventListener("click", () => deleteFood(Number(button.dataset.adminFoodDelete))));
+}
+
+async function initialize() {
+  try {
+    const session = await adminApi("/api/admin/session");
+    if (!session.configured) {
+      showLogin(false);
+    } else if (session.authenticated) {
+      $("#admin-login-section").hidden = true;
+      $("#admin-dashboard").hidden = false;
+      $("#admin-account-label").textContent = session.email;
+      await loadAdminData();
+    } else {
+      showLogin(true);
+    }
+  } catch (error) {
+    showLogin(false);
+    toast(error.message);
+  }
+}
+
+$("#admin-login-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const submit = $("#admin-login-submit");
+  submit.disabled = true;
+  try {
+    const session = await adminApi("/api/admin/login", {
+      method: "POST",
+      body: JSON.stringify({
+        email: form.get("email"),
+        password: form.get("password"),
+      }),
+    });
+    event.currentTarget.reset();
+    $("#admin-account-label").textContent = session.email;
+    $("#admin-login-section").hidden = true;
+    $("#admin-dashboard").hidden = false;
+    await loadAdminData();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+async function cancelRegistration(id) {
+  if (!confirm("Deseja desinscrever este cadastro? A fila será reavaliada automaticamente.")) return;
+  try {
+    await adminApi(`/api/admin/registrations/${id}/cancel`, { method: "POST" });
+    toast("Inscrição cancelada.");
+    await loadAdminData();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+async function deleteFood(id) {
+  if (!confirm("Excluir este item de comida ou bebida?")) return;
+  try {
+    await adminApi(`/api/admin/food/${id}`, { method: "DELETE" });
+    toast("Item excluído.");
+    await loadAdminData();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+$("#clear-registrations").addEventListener("click", async () => {
+  if (!confirm("Esta ação apaga permanentemente todas as inscrições e as comidas/bebidas vinculadas. Não pode ser desfeita. Continuar?")) return;
+  if (prompt("Para confirmar, digite LIMPAR INSCRIÇÕES:") !== "LIMPAR INSCRIÇÕES") return;
+  try {
+    await adminApi("/api/admin/registrations/clear", { method: "POST" });
+    toast("Inscrições removidas.");
+    await loadAdminData();
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+$("#admin-logout").addEventListener("click", async () => {
+  try {
+    await adminApi("/api/admin/logout", { method: "POST" });
+    showLogin(true);
+    toast("Sessão encerrada.");
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+initialize();

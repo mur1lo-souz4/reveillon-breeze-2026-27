@@ -99,7 +99,8 @@ async function initialize() {
 
 $("#admin-login-form").addEventListener("submit", async event => {
   event.preventDefault();
-  const form = new FormData(event.currentTarget);
+  const formElement = event.currentTarget;
+  const form = new FormData(formElement);
   const submit = $("#admin-login-submit");
   submit.disabled = true;
   try {
@@ -110,7 +111,7 @@ $("#admin-login-form").addEventListener("submit", async event => {
         password: form.get("password"),
       }),
     });
-    event.currentTarget.reset();
+    formElement.reset();
     $("#admin-account-label").textContent = session.email;
     $("#admin-login-section").hidden = true;
     $("#admin-dashboard").hidden = false;

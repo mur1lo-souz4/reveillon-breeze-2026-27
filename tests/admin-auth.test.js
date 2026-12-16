@@ -53,16 +53,22 @@ test("legacy additional-admin entries also use the shared password", () => {
   assert.equal(verifyAdminCredentials("bccarneiro13@hotmail.com", "OldPassword27!", config), false);
 });
 
-test("invalid or duplicate additional admin configuration disables admin auth", () => {
+test("invalid additional admin configuration disables admin auth", () => {
   assert.equal(getAdminConfig({ ...env, ADMIN_ADDITIONAL_USERS: "not-json" }), null);
   assert.equal(getAdminConfig({
     ...env,
     ADMIN_ADDITIONAL_USERS: JSON.stringify(["not-an-email"]),
   }), null);
-  assert.equal(getAdminConfig({
+});
+
+test("duplicate admin emails are ignored instead of disabling admin auth", () => {
+  const config = getAdminConfig({
     ...env,
-    ADMIN_ADDITIONAL_USERS: JSON.stringify([env.ADMIN_EMAIL]),
-  }), null);
+    ADMIN_ADDITIONAL_USERS: JSON.stringify(["MLYSES@gmail.com", "bccarneiro13@hotmail.com", "bccarneiro13@hotmail.com"]),
+  });
+  assert.deepEqual(config.admins.map(admin => admin.email), ["mlyses@gmail.com", "bccarneiro13@hotmail.com"]);
+  assert.equal(verifyAdminCredentials("mlyses@gmail.com", env.ADMIN_PASSWORD, config), true);
+  assert.equal(verifyAdminCredentials("bccarneiro13@hotmail.com", env.ADMIN_PASSWORD, config), true);
 });
 
 test("admin sessions are signed and expire", () => {

@@ -184,6 +184,9 @@ button { cursor: pointer; }
 }
 .button.primary { background: #315d50; color: var(--white); }
 .button.secondary { border-color: var(--line); background: var(--surface); color: var(--green-900); }
+.button.danger { border-color: var(--danger); background: transparent; color: var(--danger); }
+.own-registration-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.own-registration-actions[hidden] { display: none; }
 .button.small { min-height: 38px; padding: 8px 12px; font-size: 12px; }
 .text-button { border: 0; background: transparent; color: var(--green-700); font-weight: 800; }
 

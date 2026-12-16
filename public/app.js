@@ -176,11 +176,11 @@ async function loadStatus() {
     $("#inscricoes-title").textContent = hasOwnRegistration ? "Minha inscrição" : "Fazer inscrição";
     $("#registration-form").hidden = hasOwnRegistration;
     $("#registration-active-message").hidden = !hasOwnRegistration;
-    $("#edit-registration").hidden = !hasOwnRegistration;
+    $("#own-registration-actions").hidden = !hasOwnRegistration;
     if (ownRegistration) {
       $("#registration-active-message").textContent = ownRegistration.status === "confirmed"
-        ? "Sua inscrição está confirmada. Você pode editar os dados abaixo ou cancelar pela aba Participantes."
-        : "Sua inscrição está na lista de espera. Você pode editar os dados abaixo ou cancelar pela aba Participantes.";
+        ? "Sua inscrição está confirmada. Você pode editar os dados ou cancelar a inscrição abaixo."
+        : "Sua inscrição está na lista de espera. Você pode editar os dados ou cancelar a inscrição abaixo.";
     }
     $("#occupied-count").textContent = data.storageReady ? data.occupied : "—";
     $("#available-count").textContent = data.storageReady ? data.available : "—";
@@ -213,6 +213,9 @@ async function loadStatus() {
 }
 
 $("#edit-registration").addEventListener("click", event => openRegistrationEditor(event.currentTarget));
+$("#cancel-own-registration").addEventListener("click", () => {
+  if (state.ownRegistration) cancelRegistration(state.ownRegistration.id);
+});
 
 $("#registration-edit-form").addEventListener("submit", async event => {
   event.preventDefault();

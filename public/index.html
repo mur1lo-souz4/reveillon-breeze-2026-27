@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#173a35">
   <title>Réveillon dos Moradores 2027 | Breeze Residence</title>
-  <meta name="description" content="Inscrições e comidas e bebidas do Réveillon dos moradores do Breeze Residence.">
+  <meta name="description" content="Inscrições para o Réveillon dos moradores do Breeze Residence.">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -23,11 +23,10 @@
 
   <main>
     <section class="hero">
-      <p class="eyebrow">31 de dezembro de 2026 · Salão de festas</p>
+      <p class="eyebrow">16 de dezembro de 2026</p>
       <h1>Réveillon dos Moradores</h1>
       <p class="hero-subtitle">Breeze Residence 2027</p>
       <div class="event-meta" aria-label="Informações do evento">
-        <div><span>Horário</span><strong>20h às 03h</strong></div>
         <div><span>Inscrições</span><strong id="opening-label">15/12 às 08h</strong></div>
         <div><span>Capacidade</span><strong>80 pessoas contabilizadas</strong></div>
       </div>
@@ -65,40 +64,14 @@
           <label class="field field-wide">Acompanhantes
             <textarea name="companions" rows="2" maxlength="800" placeholder="Um nome por linha (opcional)"></textarea>
           </label>
-          <label class="field field-wide">Comida/bebida que vai levar
-            <textarea name="foodItems" rows="2" maxlength="2000" placeholder="Opcional; um item por linha"></textarea>
-          </label>
           <p class="form-note field-wide">O responsável e cada acompanhante informado contam para as vagas. Crianças menores de 5 anos não precisam ser informadas nem entram na contagem.</p>
-          <p class="form-note field-wide">Guarde a chave de gerenciamento exibida após a inscrição. Ela será solicitada para alterar ou cancelar seus registros neste dispositivo.</p>
+          <p class="form-note field-wide">Esta inscrição poderá ser alterada ou cancelada somente neste aparelho e perfil do navegador. Evite limpar os dados do navegador.</p>
           <button id="registration-submit" class="button primary field-wide" type="submit">Cadastrar participação</button>
         </form>
         <p id="registration-active-message" class="form-note" role="status" hidden></p>
+        <button id="edit-registration" class="button secondary" type="button" hidden>Editar minha participação</button>
       </article>
 
-      <article id="management-key-notice" class="card management-key-notice" aria-labelledby="management-key-title" aria-live="polite" hidden>
-        <h3 id="management-key-title">Guarde sua chave de gerenciamento</h3>
-        <p class="form-note">Ela é necessária para alterar ou cancelar esta inscrição e os itens associados. A chave não ficará salva no navegador; copie-a e guarde em local seguro.</p>
-        <div class="management-key-controls">
-          <input id="management-key" type="text" readonly aria-label="Chave de gerenciamento" autocomplete="off" spellcheck="false">
-          <button id="copy-management-key" class="button secondary" type="button">Copiar chave</button>
-          <button id="dismiss-management-key" class="button secondary" type="button">Fechar</button>
-        </div>
-      </article>
-
-      <section id="comidas-section" class="food-section" aria-labelledby="comidas-title">
-        <article class="card table-card">
-          <div class="card-heading">
-            <h3 id="comidas-title">Lista</h3>
-            <span class="form-note">Morador, Apto/Torre, o que levará e número de pessoas</span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th>Pessoas</th><th></th></tr></thead>
-              <tbody id="food-list"></tbody>
-            </table>
-          </div>
-        </article>
-      </section>
     </section>
 
     <section id="participantes" class="tab-panel" role="tabpanel" aria-labelledby="tab-participantes">
@@ -124,24 +97,27 @@
           <div id="waitlist-list" class="people-list"></div>
         </article>
       </div>
-      <p class="form-note privacy-note">Os nomes dos acompanhantes são privados e ficam visíveis somente para a administração.</p>
+      <p class="form-note privacy-note">Clique em uma participação para ver os nomes dos acompanhantes.</p>
     </section>
 
   </main>
 
-  <dialog id="food-edit-dialog" class="edit-dialog" aria-labelledby="food-edit-title">
-    <form id="food-edit-form" class="edit-dialog-form">
-      <h2 id="food-edit-title">Editar comida ou bebida</h2>
-      <label class="field">Comida/Bebida
-        <input id="food-edit-item" name="item" required maxlength="200" autocomplete="off">
+  <dialog id="registration-edit-dialog" class="edit-dialog" aria-labelledby="registration-edit-title">
+    <form id="registration-edit-form" class="edit-dialog-form">
+      <h2 id="registration-edit-title">Editar minha participação</h2>
+      <label class="field">Nome do responsável
+        <input id="registration-edit-name" name="name" required maxlength="100" autocomplete="name">
       </label>
-      <label class="field">Chave de gerenciamento
-        <input id="food-edit-token" name="editToken" type="password" required autocomplete="new-password">
+      <label class="field">Apto/Torre
+        <input id="registration-edit-apartment" name="apartment" required maxlength="60">
       </label>
-      <p class="form-note">A chave confirma que este registro pertence a você. Ela não será salva.</p>
+      <label class="field">Acompanhantes
+        <textarea id="registration-edit-companions" name="companions" rows="4" maxlength="800" placeholder="Um nome por linha (opcional)"></textarea>
+      </label>
+      <p class="form-note">O responsável e cada acompanhante contam para as vagas. A alteração depende da disponibilidade.</p>
       <div class="edit-dialog-actions">
-        <button id="food-edit-cancel" class="button secondary" type="button">Cancelar</button>
-        <button id="food-edit-submit" class="button primary" type="submit">Salvar alterações</button>
+        <button id="registration-edit-cancel" class="button secondary" type="button">Cancelar</button>
+        <button id="registration-edit-submit" class="button primary" type="submit">Salvar alterações</button>
       </div>
     </form>
   </dialog>

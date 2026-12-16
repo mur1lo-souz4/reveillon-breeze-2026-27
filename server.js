@@ -118,16 +118,8 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-function token() {
-  return crypto.randomBytes(32).toString("hex");
-}
-
 function hashToken(value) {
   return crypto.createHash("sha256").update(value).digest("hex");
-}
-
-function hashEditToken(value) {
-  return typeof value === "string" && value ? hashToken(value) : "";
 }
 
 function requestDeviceHash(req, required = true) {
@@ -301,7 +293,6 @@ async function createRegistration(body, deviceIdHash) {
   const foodItems = textLines(body.foodItems, 10, 200);
   const counted = companions.length + 1;
   if (counted > OCCUPANCY_LIMIT) throw { status: 400, message: "Um cadastro individual nao pode ter mais de 80 vagas contabilizadas." };
-  const editToken = token();
   const timestamp = nowIso();
   const transaction = await db.transaction("write");
   let id;
@@ -309,10 +300,10 @@ async function createRegistration(body, deviceIdHash) {
   try {
     const occupancy = await occupancyValue(transaction);
     const status = occupancy + counted <= OCCUPANCY_LIMIT ? "confirmed" : "waitlist";
-    const result = await run(createStatements.insertRegistration, [name, apartment, 1, 0, 0, counted, status, hashToken(editToken), timestamp, timestamp, JSON.stringify(companions), deviceIdHash], transaction);
+    const result = await run(createStatements.insertRegistration, [name, apartment, 1, 0, 0, counted, status, "", timestamp, timestamp, JSON.stringify(companions), deviceIdHash], transaction);
     id = Number(result.lastInsertRowid);
     for (const item of foodItems) {
-      const foodResult = await run(createStatements.insertRegistrationFood, [name, apartment, item, counted, hashToken(editToken), timestamp, timestamp, id, deviceIdHash], transaction);
+      const foodResult = await run(createStatements.insertRegistrationFood, [name, apartment, item, counted, "", timestamp, timestamp, id, deviceIdHash], transaction);
       foodItemIds.push(Number(foodResult.lastInsertRowid));
     }
     await transaction.commit();
@@ -325,25 +316,68 @@ async function createRegistration(body, deviceIdHash) {
   broadcast("registrations", { changed: true });
   if (foodItemIds.length) broadcast("food", { changed: true });
   const registration = await one("SELECT status FROM registrations WHERE id = ?", [id]);
-  return { id, status: registration.status, editToken, foodItemIds };
+  return { id, status: registration.status };
 }
 
-async function cancelRegistration(id, editToken, deviceIdHash) {
-  return cancelRegistrationWithAuthorization(id, editToken, deviceIdHash, false);
+async function updateRegistration(id, body, deviceIdHash) {
+  const name = cleanText(body.name, 100);
+  const apartment = cleanText(body.apartment, 60);
+  if (!name || !apartment) throw { status: 400, message: "Informe nome e Apto/Torre." };
+  const companions = textLines(body.companions, 79, 100);
+  const counted = companions.length + 1;
+  const timestamp = nowIso();
+  const transaction = await db.transaction("write");
+  let promoted;
+  try {
+    const row = await one(createStatements.byRegistrationId, [id], transaction);
+    if (!row || row.status === "cancelled") throw { status: 404, message: "Cadastro nao encontrado." };
+    if (!canManageRecord(row, deviceIdHash)) {
+      throw { status: 403, message: "Este cadastro só pode ser gerenciado no aparelho em que foi criado." };
+    }
+
+    const occupancy = await occupancyValue(transaction);
+    const occupiedWithoutRegistration = row.status === "confirmed" ? occupancy - row.counted : occupancy;
+    if (row.status === "confirmed" && occupiedWithoutRegistration + counted > OCCUPANCY_LIMIT) {
+      throw { status: 409, message: "Não há vagas suficientes para aumentar este grupo. Reduza o número de acompanhantes e tente novamente." };
+    }
+
+    await run(
+      "UPDATE registrations SET name = ?, apartment = ?, counted = ?, companions_json = ?, updated_at = ? WHERE id = ?",
+      [name, apartment, counted, JSON.stringify(companions), timestamp, id],
+      transaction,
+    );
+    await run(
+      "UPDATE food_items SET name = ?, apartment = ?, people = ?, updated_at = ? WHERE registration_id = ?",
+      [name, apartment, counted, timestamp, id],
+      transaction,
+    );
+    promoted = await promoteWaitlist(transaction);
+    await transaction.commit();
+  } catch (error) {
+    if (!transaction.closed) await transaction.rollback();
+    throw error;
+  } finally {
+    transaction.close();
+  }
+  broadcast("registrations", { changed: true, promoted });
+  broadcast("food", { changed: true });
+  const registration = await one("SELECT status FROM registrations WHERE id = ?", [id]);
+  return { updated: true, status: registration.status, promoted };
 }
 
-async function cancelRegistrationWithAuthorization(id, editToken, deviceIdHash, isAdmin) {
+async function cancelRegistration(id, deviceIdHash) {
+  return cancelRegistrationWithAuthorization(id, deviceIdHash, false);
+}
+
+async function cancelRegistrationWithAuthorization(id, deviceIdHash, isAdmin) {
   const timestamp = nowIso();
   let promoted;
   const transaction = await db.transaction("write");
   try {
     const row = await one(createStatements.byRegistrationId, [id], transaction);
     if (!row) throw { status: 404, message: "Cadastro nao encontrado." };
-    if (!isAdmin && !canManageRecord(row, deviceIdHash, hashEditToken(editToken))) {
-      throw { status: 403, message: "Chave de gerenciamento incorreta ou cadastro de outro dispositivo." };
-    }
-    if (!isAdmin && !row.device_id_hash) {
-      await run("UPDATE registrations SET device_id_hash = ? WHERE id = ? AND device_id_hash = ''", [deviceIdHash, id], transaction);
+    if (!isAdmin && !canManageRecord(row, deviceIdHash)) {
+      throw { status: 403, message: "Este cadastro só pode ser gerenciado no aparelho em que foi criado." };
     }
     if (row.status === "cancelled") throw { status: 409, message: "Cadastro ja cancelado." };
     await run(createStatements.setStatus, ["cancelled", timestamp, id], transaction);
@@ -366,17 +400,16 @@ async function createFood(body, deviceIdHash) {
   const item = cleanText(body.item, 200);
   const people = integerValue(body.people, 1, 80);
   if (!name || !apartment || !item || people === null) throw { status: 400, message: "Preencha todos os campos da lista de comidas e bebidas." };
-  const editToken = token();
   const timestamp = nowIso();
   const result = await run(
     "INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, device_id_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    [name, apartment, item, people, hashToken(editToken), timestamp, timestamp, deviceIdHash],
+    [name, apartment, item, people, "", timestamp, timestamp, deviceIdHash],
   );
   broadcast("food", { changed: true });
-  return { id: Number(result.lastInsertRowid), editToken };
+  return { id: Number(result.lastInsertRowid) };
 }
 
-async function updateFood(id, body, editToken, deviceIdHash) {
+async function updateFood(id, body, deviceIdHash) {
   const name = cleanText(body.name, 100);
   const apartment = cleanText(body.apartment, 60);
   const item = cleanText(body.item, 200);
@@ -386,11 +419,8 @@ async function updateFood(id, body, editToken, deviceIdHash) {
   try {
     const row = await one("SELECT * FROM food_items WHERE id = ?", [id], transaction);
     if (!row) throw { status: 404, message: "Registro nao encontrado." };
-    if (!canManageRecord(row, deviceIdHash, hashEditToken(editToken))) {
-      throw { status: 403, message: "Chave de gerenciamento incorreta ou item de outro dispositivo." };
-    }
-    if (!row.device_id_hash) {
-      await run("UPDATE food_items SET device_id_hash = ? WHERE id = ? AND device_id_hash = ''", [deviceIdHash, id], transaction);
+    if (!canManageRecord(row, deviceIdHash)) {
+      throw { status: 403, message: "Este item só pode ser gerenciado no aparelho em que foi criado." };
     }
     await run("UPDATE food_items SET name = ?, apartment = ?, item = ?, people = ?, updated_at = ? WHERE id = ?", [name, apartment, item, people, nowIso(), id], transaction);
     await transaction.commit();
@@ -404,16 +434,13 @@ async function updateFood(id, body, editToken, deviceIdHash) {
   return { updated: true };
 }
 
-async function deleteFood(id, editToken, deviceIdHash) {
+async function deleteFood(id, deviceIdHash) {
   const transaction = await db.transaction("write");
   try {
     const row = await one("SELECT * FROM food_items WHERE id = ?", [id], transaction);
     if (!row) throw { status: 404, message: "Registro nao encontrado." };
-    if (!canManageRecord(row, deviceIdHash, hashEditToken(editToken))) {
-      throw { status: 403, message: "Chave de gerenciamento incorreta ou item de outro dispositivo." };
-    }
-    if (!row.device_id_hash) {
-      await run("UPDATE food_items SET device_id_hash = ? WHERE id = ? AND device_id_hash = ''", [deviceIdHash, id], transaction);
+    if (!canManageRecord(row, deviceIdHash)) {
+      throw { status: 403, message: "Este item só pode ser gerenciado no aparelho em que foi criado." };
     }
     await run("DELETE FROM food_items WHERE id = ?", [id], transaction);
     await transaction.commit();
@@ -513,7 +540,6 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, await cancelRegistrationWithAuthorization(
       Number(adminCancelMatch[1]),
       "",
-      "",
       true,
     ));
   }
@@ -551,7 +577,6 @@ async function handleApi(req, res, url) {
   }
   const companionsMatch = url.pathname.match(/^\/api\/registrations\/(\d+)\/companions$/);
   if (companionsMatch && method === "GET") {
-    if (!isAdminRequest(req)) return sendJson(res, 403, { error: "Os nomes dos acompanhantes são visíveis apenas para a administração." });
     const row = await one("SELECT companions_json, counted FROM registrations WHERE id = ? AND status != 'cancelled'", [Number(companionsMatch[1])]);
     if (!row) return sendJson(res, 404, { error: "Cadastro nao encontrado." });
     return sendJson(res, 200, {
@@ -559,11 +584,20 @@ async function handleApi(req, res, url) {
       companionCount: Math.max(row.counted - 1, 0),
     });
   }
+  const registrationMatch = url.pathname.match(/^\/api\/registrations\/(\d+)$/);
+  if (registrationMatch && method === "PUT") {
+    try {
+      const body = await readJson(req);
+      return sendJson(res, 200, await updateRegistration(Number(registrationMatch[1]), body, requestDeviceHash(req)));
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      throw error;
+    }
+  }
   const cancelMatch = url.pathname.match(/^\/api\/registrations\/(\d+)\/cancel$/);
   if (cancelMatch && method === "POST") {
     try {
-      const body = await readJson(req);
-      return sendJson(res, 200, await cancelRegistration(Number(cancelMatch[1]), body.editToken, requestDeviceHash(req)));
+      return sendJson(res, 200, await cancelRegistration(Number(cancelMatch[1]), requestDeviceHash(req)));
     } catch (error) {
       if (error.status) return sendJson(res, error.status, { error: error.message });
       throw error;
@@ -590,11 +624,11 @@ async function handleApi(req, res, url) {
   }
   const foodMatch = url.pathname.match(/^\/api\/food\/(\d+)$/);
   if (foodMatch && method === "PUT") {
-    try { const body = await readJson(req); return sendJson(res, 200, await updateFood(Number(foodMatch[1]), body, body.editToken, requestDeviceHash(req))); }
+    try { const body = await readJson(req); return sendJson(res, 200, await updateFood(Number(foodMatch[1]), body, requestDeviceHash(req))); }
     catch (error) { if (error.status) return sendJson(res, error.status, { error: error.message }); throw error; }
   }
   if (foodMatch && method === "DELETE") {
-    try { const body = await readJson(req); return sendJson(res, 200, await deleteFood(Number(foodMatch[1]), body.editToken, requestDeviceHash(req))); }
+    try { return sendJson(res, 200, await deleteFood(Number(foodMatch[1]), requestDeviceHash(req))); }
     catch (error) { if (error.status) return sendJson(res, error.status, { error: error.message }); throw error; }
   }
   if (url.pathname === "/api/events" && method === "GET") {

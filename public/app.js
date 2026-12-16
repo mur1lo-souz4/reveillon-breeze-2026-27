@@ -50,6 +50,7 @@ function activateTab(name, updateLocation = true) {
   $$("[role='tab']").forEach(tab => {
     const selected = tab.dataset.tab === name;
     tab.setAttribute("aria-selected", String(selected));
+    tab.classList.toggle("active", selected);
     tab.tabIndex = selected ? 0 : -1;
   });
   if (updateLocation) {

@@ -23,7 +23,7 @@ const storageReady = !process.env.VERCEL || useTurso;
 const PUBLIC_DIR = path.join(__dirname, "public");
 const INSCRIPTION_OPEN_AT = process.env.INSCRIPTION_OPEN_AT
   ? new Date(process.env.INSCRIPTION_OPEN_AT).getTime()
-  : new Date("2026-12-15T08:00:00-03:00").getTime();
+  : new Date("2026-12-16T09:00:00-03:00").getTime();
 const OCCUPANCY_LIMIT = 80;
 const ADMIN_SESSION_COOKIE = "breeze_admin_session";
 const ADMIN_LOGIN_LIMIT = 10;
@@ -566,7 +566,7 @@ async function handleApi(req, res, url) {
     });
   }
   if (url.pathname === "/api/registrations" && method === "POST") {
-    if (Date.now() < INSCRIPTION_OPEN_AT) return sendJson(res, 403, { error: "As inscrições abrem em 15/12/2026, às 08h." });
+    if (Date.now() < INSCRIPTION_OPEN_AT) return sendJson(res, 403, { error: "As inscrições abrem em 16/12/2026, às 09h." });
     try {
       const body = await readJson(req);
       return sendJson(res, 201, await createRegistration(body, requestDeviceHash(req)));

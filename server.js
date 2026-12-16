@@ -641,7 +641,15 @@ async function handleApi(req, res, url) {
   return sendJson(res, 404, { error: "Endpoint nao encontrado." });
 }
 
+const PRIMARY_HOST = "reveillon-breeze-2026-27.vercel.app";
+const LEGACY_HOSTS = new Set(["breeze-reveillon-2027.vercel.app"]);
+
 const server = http.createServer(async (req, res) => {
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
+  if (LEGACY_HOSTS.has(host)) {
+    res.writeHead(308, { Location: `https://${PRIMARY_HOST}${req.url}`, "Cache-Control": "no-store" });
+    return res.end();
+  }
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   try {
     await databaseReady;

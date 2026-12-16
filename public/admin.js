@@ -124,7 +124,12 @@ $("#admin-login-form").addEventListener("submit", async event => {
 });
 
 async function cancelRegistration(id) {
-  if (!confirm("Deseja desinscrever este cadastro? A fila será reavaliada automaticamente.")) return;
+  if (!await siteConfirm({
+    title: "Desinscrever cadastro?",
+    message: "A inscrição será cancelada e a lista de espera será reavaliada automaticamente.",
+    confirmLabel: "Desinscrever",
+    danger: true,
+  })) return;
   try {
     await adminApi(`/api/admin/registrations/${id}/cancel`, { method: "POST" });
     toast("Inscrição cancelada.");
@@ -135,7 +140,12 @@ async function cancelRegistration(id) {
 }
 
 async function deleteFood(id) {
-  if (!confirm("Excluir este item de comida ou bebida?")) return;
+  if (!await siteConfirm({
+    title: "Excluir item?",
+    message: "Este item de comida ou bebida será removido.",
+    confirmLabel: "Excluir",
+    danger: true,
+  })) return;
   try {
     await adminApi(`/api/admin/food/${id}`, { method: "DELETE" });
     toast("Item excluído.");
@@ -146,8 +156,13 @@ async function deleteFood(id) {
 }
 
 $("#clear-registrations").addEventListener("click", async () => {
-  if (!confirm("Esta ação apaga permanentemente todas as inscrições e as comidas/bebidas vinculadas. Não pode ser desfeita. Continuar?")) return;
-  if (prompt("Para confirmar, digite LIMPAR INSCRIÇÕES:") !== "LIMPAR INSCRIÇÕES") return;
+  if (!await siteConfirm({
+    title: "Limpar todas as inscrições?",
+    message: "Esta ação apaga permanentemente todas as inscrições e as comidas/bebidas vinculadas. Não pode ser desfeita.",
+    confirmLabel: "Apagar tudo",
+    danger: true,
+    requireText: "LIMPAR INSCRIÇÕES",
+  })) return;
   try {
     await adminApi("/api/admin/registrations/clear", { method: "POST" });
     toast("Inscrições removidas.");

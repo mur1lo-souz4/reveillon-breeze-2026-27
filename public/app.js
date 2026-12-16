@@ -275,7 +275,13 @@ $("#registration-form").addEventListener("submit", async event => {
 });
 
 async function cancelRegistration(id) {
-  if (!confirm("Deseja se desinscrever? A vaga sera reavaliada para a lista de espera.")) return;
+  if (!await siteConfirm({
+    title: "Cancelar inscrição?",
+    message: "Sua vaga será liberada e a lista de espera será reavaliada.",
+    confirmLabel: "Cancelar inscrição",
+    cancelLabel: "Voltar",
+    danger: true,
+  })) return;
   try {
     await api(`/api/registrations/${id}/cancel`, {
       method: "POST",

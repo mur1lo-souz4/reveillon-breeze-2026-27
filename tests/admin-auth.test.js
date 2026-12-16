@@ -15,9 +15,10 @@ const env = {
   ADMIN_SESSION_SECRET: "test-only-session-secret-with-at-least-32-characters",
 };
 
-test("admin config requires a long password and session secret", () => {
+test("admin config requires an 8-character password and 32-character session secret", () => {
   assert.equal(getAdminConfig(env).email, "mlyses@gmail.com");
-  assert.equal(getAdminConfig({ ...env, ADMIN_PASSWORD: "breeze27" }), null);
+  assert.equal(getAdminConfig({ ...env, ADMIN_PASSWORD: "Breeze27" }).password, "Breeze27");
+  assert.equal(getAdminConfig({ ...env, ADMIN_PASSWORD: "Breeze2" }), null);
   assert.equal(getAdminConfig({ ...env, ADMIN_SESSION_SECRET: "short" }), null);
 });
 
@@ -28,32 +29,39 @@ test("admin credentials are case-insensitive by email and exact by password", ()
   assert.equal(verifyAdminCredentials("other@example.com", env.ADMIN_PASSWORD, config), false);
 });
 
-test("additional admins have independent credentials and signed sessions", () => {
-  const additionalPassword = "Another!SecurePass2027";
+test("additional admins use the shared password and signed sessions", () => {
   const config = getAdminConfig({
     ...env,
-    ADMIN_ADDITIONAL_USERS: JSON.stringify([
-      { email: "bccarneiro13@hotmail.com", password: additionalPassword },
-    ]),
+    ADMIN_ADDITIONAL_USERS: JSON.stringify(["bccarneiro13@hotmail.com"]),
   });
-  assert.equal(verifyAdminCredentials("BCCARNEIRO13@hotmail.com", additionalPassword, config), true);
-  assert.equal(verifyAdminCredentials("bccarneiro13@hotmail.com", env.ADMIN_PASSWORD, config), false);
-  assert.equal(verifyAdminCredentials("mlyses@gmail.com", additionalPassword, config), false);
+  assert.equal(verifyAdminCredentials("BCCARNEIRO13@hotmail.com", env.ADMIN_PASSWORD, config), true);
+  assert.equal(verifyAdminCredentials("bccarneiro13@hotmail.com", "Other27!", config), false);
 
   const session = createAdminSession("bccarneiro13@hotmail.com", config.sessionSecret);
   assert.equal(getAdminSessionEmail(session, config), "bccarneiro13@hotmail.com");
   assert.equal(getAdminSessionEmail(session, getAdminConfig(env)), null);
 });
 
+test("legacy additional-admin entries also use the shared password", () => {
+  const config = getAdminConfig({
+    ...env,
+    ADMIN_ADDITIONAL_USERS: JSON.stringify([
+      { email: "bccarneiro13@hotmail.com", password: "OldPassword27!" },
+    ]),
+  });
+  assert.equal(verifyAdminCredentials("bccarneiro13@hotmail.com", env.ADMIN_PASSWORD, config), true);
+  assert.equal(verifyAdminCredentials("bccarneiro13@hotmail.com", "OldPassword27!", config), false);
+});
+
 test("invalid or duplicate additional admin configuration disables admin auth", () => {
   assert.equal(getAdminConfig({ ...env, ADMIN_ADDITIONAL_USERS: "not-json" }), null);
   assert.equal(getAdminConfig({
     ...env,
-    ADMIN_ADDITIONAL_USERS: JSON.stringify([{ email: "new@example.com", password: "short" }]),
+    ADMIN_ADDITIONAL_USERS: JSON.stringify(["not-an-email"]),
   }), null);
   assert.equal(getAdminConfig({
     ...env,
-    ADMIN_ADDITIONAL_USERS: JSON.stringify([{ email: env.ADMIN_EMAIL, password: "Another!SecurePass2027" }]),
+    ADMIN_ADDITIONAL_USERS: JSON.stringify([env.ADMIN_EMAIL]),
   }), null);
 });
 

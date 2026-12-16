@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1400" fill="none">
+  <defs>
+    <radialGradient id="glow">
+      <stop stop-color="#b89b5e" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#b89b5e" stop-opacity="0"/>
+    </radialGradient>
+    <g id="burst" stroke="#b89b5e" stroke-linecap="round">
+      <circle r="112" fill="url(#glow)" stroke="none"/>
+      <circle r="6" fill="#b89b5e" fill-opacity=".4" stroke="none"/>
+      <circle r="48" stroke-opacity=".22"/>
+      <path d="M0-15v-96M0 15v96M-15 0h-96M15 0h96M-11-11l-68-68M11 11l68 68M11-11l68-68M-11 11l-68 68" stroke-width="2" stroke-opacity=".25"/>
+      <path d="M0-54v-35M0 54v35M-54 0h-35M54 0h35M-39-39l-25-25M39 39l25 25M39-39l25-25M-39 39l-25 25" stroke-width="3" stroke-opacity=".3"/>
+      <circle cx="0" cy="-108" r="3" fill="#b89b5e" fill-opacity=".4" stroke="none"/>
+      <circle cx="108" cy="0" r="3" fill="#b89b5e" fill-opacity=".4" stroke="none"/>
+      <circle cx="0" cy="108" r="3" fill="#b89b5e" fill-opacity=".4" stroke="none"/>
+      <circle cx="-108" cy="0" r="3" fill="#b89b5e" fill-opacity=".4" stroke="none"/>
+    </g>
+  </defs>
+  <g opacity=".8">
+    <use href="#burst" x="125" y="185"/>
+    <use href="#burst" x="1480" y="490" transform="rotate(12 1480 490)"/>
+    <use href="#burst" x="100" y="1000" transform="rotate(-8 100 1000)"/>
+    <use href="#burst" x="1490" y="1260"/>
+  </g>
+  <g fill="#b89b5e" fill-opacity=".28">
+    <circle cx="280" cy="340" r="2"/>
+    <circle cx="1400" cy="210" r="2"/>
+    <circle cx="1380" cy="760" r="3"/>
+    <circle cx="230" cy="810" r="2"/>
+    <circle cx="1310" cy="1110" r="2"/>
+    <circle cx="300" cy="1260" r="3"/>
+  </g>
+</svg>

@@ -13,7 +13,6 @@ Abra http://localhost:3000.
 
 As áreas implementadas são:
 - Inscrições com vagas, fila de espera e cancelamento; o responsável e cada acompanhante informado contam para as vagas
-- Comidas e bebidas opcionais preenchidas junto da inscrição, com um item por linha e associadas ao Apto/Torre; alterações e cancelamentos exigem a chave individual do cadastro
 
 Localmente, os dados ficam em `data/reveillon.db` e continuam disponíveis entre reinicializações. As atualizações de estrutura adicionam apenas colunas/índices ausentes; não recriam nem limpam as tabelas.
 
@@ -25,8 +24,8 @@ O esquema é inicializado sem apagar tabelas existentes. Se já houver inscriç�
 
 ## Gerenciamento dos próprios registros
 
-Como os participantes não têm contas individuais, cada inscrição recebe uma chave de gerenciamento aleatória, mostrada uma única vez após o cadastro. A chave não é salva pelo site: copie-a e guarde-a fora do navegador. Para alterar um item ou cancelar a inscrição, será necessário informar a chave e usar o mesmo aparelho e perfil do navegador. Assim, compartilhar o perfil do navegador não basta para alterar registros sem a chave. Não há recuperação da chave perdida.
+As inscrições e os itens associados podem ser alterados ou cancelados sem informar uma chave, somente no mesmo aparelho e perfil do navegador usados no cadastro. Evite limpar os dados do navegador: isso remove o identificador necessário para gerenciar as inscrições. Qualquer pessoa com acesso a esse perfil poderá gerenciar os registros criados nele; em outro aparelho ou perfil, a administração poderá ajudar.
 
 ## Administração
 
-A área restrita fica em `/admin`. Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD` e `ADMIN_SESSION_SECRET` como variáveis de ambiente do servidor (na Vercel, configure-as como Production secrets e faça um novo deploy). Use uma senha com pelo menos 12 caracteres e um segredo de sessão aleatório com pelo menos 32 caracteres. Para autorizar contas adicionais com senhas independentes, configure `ADMIN_ADDITIONAL_USERS` como um secret JSON array, por exemplo `[{"email":"admin@example.com","password":"uma-senha-forte-com-12+"}]`. Não salve credenciais no repositório nem as envie em mensagens. As contas autorizadas podem ver os nomes dos acompanhantes, cancelar inscrições, excluir itens de comida/bebida e limpar todas as inscrições e os itens associados. A limpeza pede confirmação explícita e é permanente. Os nomes de acompanhantes não são mais expostos na lista pública.
+A área restrita fica em `/admin`. Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD` e `ADMIN_SESSION_SECRET` como variáveis de ambiente do servidor (na Vercel, configure-as como Production secrets e faça um novo deploy). Use uma senha com pelo menos 8 caracteres e um segredo de sessão aleatório com pelo menos 32 caracteres. Todas as contas administrativas compartilham `ADMIN_PASSWORD`. Para autorizar contas adicionais, configure `ADMIN_ADDITIONAL_USERS` como um secret JSON array de emails, por exemplo `["admin@example.com"]`. Formatos antigos que incluam senhas individuais continuam aceitos, mas essas senhas são ignoradas. Não salve credenciais no repositório nem as envie em mensagens. As contas autorizadas podem cancelar inscrições, excluir itens de comida/bebida e limpar todas as inscrições e os itens associados. A limpeza pede confirmação explícita e é permanente. Na lista pública, os nomes dos acompanhantes aparecem ao expandir uma participação.

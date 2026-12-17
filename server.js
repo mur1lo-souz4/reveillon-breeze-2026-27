@@ -24,7 +24,7 @@ const PUBLIC_DIR = path.join(__dirname, "public");
 const INSCRIPTION_OPEN_AT = process.env.INSCRIPTION_OPEN_AT
   ? new Date(process.env.INSCRIPTION_OPEN_AT).getTime()
   : new Date("2026-12-16T09:00:00-03:00").getTime();
-const OCCUPANCY_LIMIT = 80;
+const OCCUPANCY_LIMIT = 90;
 const ADMIN_SESSION_COOKIE = "breeze_admin_session";
 const ADMIN_LOGIN_LIMIT = 10;
 const ADMIN_LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -103,7 +103,23 @@ async function initializeDatabase() {
   await run("CREATE INDEX IF NOT EXISTS food_items_registration ON food_items(registration_id)");
 }
 
-const databaseReady = initializeDatabase();
+async function promoteWaitlistOnStartup() {
+  const transaction = await db.transaction("write");
+  let promoted = [];
+  try {
+    promoted = await promoteWaitlist(transaction);
+    await transaction.commit();
+  } catch (error) {
+    if (!transaction.closed) await transaction.rollback();
+    throw error;
+  } finally {
+    transaction.close();
+  }
+  if (promoted.length) console.log("Lista de espera promovida:", promoted);
+}
+
+// Reavalia a fila ao iniciar, para que um aumento de OCCUPANCY_LIMIT promova a lista de espera.
+const databaseReady = initializeDatabase().then(promoteWaitlistOnStartup);
 
 const createStatements = {
   insertRegistration: "INSERT INTO registrations (name, apartment, adults, children_under5, children_5_plus, counted, status, edit_token_hash, created_at, updated_at, companions_json, device_id_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -289,10 +305,10 @@ async function createRegistration(body, deviceIdHash) {
   const name = cleanText(body.name, 100);
   const apartment = cleanText(body.apartment, 60);
   if (!name || !apartment) throw { status: 400, message: "Informe nome e Apto/Torre." };
-  const companions = textLines(body.companions, 79, 100);
+  const companions = textLines(body.companions, OCCUPANCY_LIMIT - 1, 100);
   const foodItems = textLines(body.foodItems, 10, 200);
   const counted = companions.length + 1;
-  if (counted > OCCUPANCY_LIMIT) throw { status: 400, message: "Um cadastro individual nao pode ter mais de 80 vagas contabilizadas." };
+  if (counted > OCCUPANCY_LIMIT) throw { status: 400, message: `Um cadastro individual nao pode ter mais de ${OCCUPANCY_LIMIT} vagas contabilizadas.` };
   const timestamp = nowIso();
   const transaction = await db.transaction("write");
   let id;
@@ -323,7 +339,7 @@ async function updateRegistration(id, body, deviceIdHash) {
   const name = cleanText(body.name, 100);
   const apartment = cleanText(body.apartment, 60);
   if (!name || !apartment) throw { status: 400, message: "Informe nome e Apto/Torre." };
-  const companions = textLines(body.companions, 79, 100);
+  const companions = textLines(body.companions, OCCUPANCY_LIMIT - 1, 100);
   const counted = companions.length + 1;
   const timestamp = nowIso();
   const transaction = await db.transaction("write");

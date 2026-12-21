@@ -269,6 +269,9 @@ button { cursor: pointer; }
 .rateio-tag { font-size: 12px; font-weight: 800; }
 .rateio-tag.paid { color: var(--green-700); }
 .rateio-tag.pending { color: var(--wait); }
+.expense-form { margin: 4px 0 10px; align-items: end; }
+.expense-form-actions { flex-direction: row; justify-content: flex-end; align-items: center; gap: 8px; }
+.expense-form-actions .button { min-height: 44px; }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }

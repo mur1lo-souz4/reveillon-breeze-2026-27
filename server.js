@@ -84,6 +84,16 @@ async function initializeDatabase() {
     device_id_hash TEXT NOT NULL DEFAULT ''
   );
   CREATE INDEX IF NOT EXISTS food_items_created ON food_items(created_at, id);
+
+  CREATE TABLE IF NOT EXISTS rateio_expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+    advance_cents INTEGER NOT NULL DEFAULT 0 CHECK (advance_cents >= 0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS rateio_expenses_created ON rateio_expenses(created_at, id);
 `);
 
   async function addColumnIfMissing(table, column, definition) {
@@ -245,6 +255,28 @@ function integerValue(value, minimum, maximum) {
   if (!Number.isInteger(Number(value))) return null;
   const number = Number(value);
   return number >= minimum && number <= maximum ? number : null;
+}
+
+function centsValue(value, minimum = 0) {
+  if (value === "" || value === null || value === undefined) return null;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return null;
+  const cents = Math.round(number * 100);
+  return cents >= minimum && cents <= 1_000_000_000 ? cents : null;
+}
+
+function expenseRow(row) {
+  const amountCents = Number(row.amount_cents);
+  const advanceCents = Number(row.advance_cents);
+  return {
+    id: row.id,
+    name: row.name,
+    amount: amountCents / 100,
+    advance: advanceCents / 100,
+    hasAdvance: advanceCents > 0,
+    remaining: Math.max(amountCents - advanceCents, 0) / 100,
+    createdAt: row.created_at,
+  };
 }
 
 function textLines(value, maxItems, maxLength) {
@@ -474,6 +506,42 @@ async function deleteFood(id, deviceIdHash) {
   return { deleted: true };
 }
 
+function validateExpenseInput(body) {
+  const name = cleanText(body.name, 120);
+  const amountCents = centsValue(body.amount, 1);
+  const advanceCents = centsValue(body.advance === "" || body.advance === undefined || body.advance === null ? 0 : body.advance, 0);
+  if (!name || amountCents === null) throw { status: 400, message: "Informe o nome e um valor valido para a despesa." };
+  if (advanceCents === null) throw { status: 400, message: "Informe um valor de adiantamento valido." };
+  if (advanceCents > amountCents) throw { status: 400, message: "O adiantamento nao pode ser maior que o valor da despesa." };
+  return { name, amountCents, advanceCents };
+}
+
+async function createExpense(body) {
+  const { name, amountCents, advanceCents } = validateExpenseInput(body);
+  const timestamp = nowIso();
+  const result = await run(
+    "INSERT INTO rateio_expenses (name, amount_cents, advance_cents, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+    [name, amountCents, advanceCents, timestamp, timestamp],
+  );
+  return { id: Number(result.lastInsertRowid) };
+}
+
+async function updateExpense(id, body) {
+  const { name, amountCents, advanceCents } = validateExpenseInput(body);
+  const result = await run(
+    "UPDATE rateio_expenses SET name = ?, amount_cents = ?, advance_cents = ?, updated_at = ? WHERE id = ?",
+    [name, amountCents, advanceCents, nowIso(), id],
+  );
+  if (Number(result.rowsAffected) === 0) throw { status: 404, message: "Despesa nao encontrada." };
+  return { updated: true };
+}
+
+async function deleteExpense(id) {
+  const result = await run("DELETE FROM rateio_expenses WHERE id = ?", [id]);
+  if (Number(result.rowsAffected) === 0) throw { status: 404, message: "Despesa nao encontrada." };
+  return { deleted: true };
+}
+
 function serveStatic(req, res, pathname) {
   let file = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   file = path.resolve(PUBLIC_DIR, file);
@@ -573,6 +641,35 @@ async function handleApi(req, res, url) {
     );
     if (Number(result.rowsAffected) === 0) return sendJson(res, 404, { error: "Cadastro não encontrado." });
     return sendJson(res, 200, { id: Number(adminRateioMatch[1]), rateioPaid: Boolean(paid) });
+  }
+  if (url.pathname === "/api/admin/expenses" && method === "GET") {
+    const rows = await all("SELECT id, name, amount_cents, advance_cents, created_at FROM rateio_expenses ORDER BY created_at DESC, id DESC");
+    return sendJson(res, 200, { expenses: rows.map(expenseRow) });
+  }
+  if (url.pathname === "/api/admin/expenses" && method === "POST") {
+    try {
+      return sendJson(res, 201, await createExpense(await readJson(req)));
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      throw error;
+    }
+  }
+  const adminExpenseMatch = url.pathname.match(/^\/api\/admin\/expenses\/(\d+)$/);
+  if (adminExpenseMatch && method === "PUT") {
+    try {
+      return sendJson(res, 200, await updateExpense(Number(adminExpenseMatch[1]), await readJson(req)));
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      throw error;
+    }
+  }
+  if (adminExpenseMatch && method === "DELETE") {
+    try {
+      return sendJson(res, 200, await deleteExpense(Number(adminExpenseMatch[1])));
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      throw error;
+    }
   }
   const adminFoodMatch = url.pathname.match(/^\/api\/admin\/food\/(\d+)$/);
   if (adminFoodMatch && method === "DELETE") {

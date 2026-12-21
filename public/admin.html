@@ -98,6 +98,40 @@
             </table>
           </div>
         </article>
+
+        <article class="card admin-card">
+          <div class="card-heading">
+            <h3>Despesas do evento</h3>
+          </div>
+          <p class="form-note">Cadastre cada despesa com o valor previsto e, se houver, o adiantamento já pago. A coluna "Falta" mostra quanto ainda resta pagar.</p>
+          <div class="totals-grid rateio-totals">
+            <div class="capacity-card"><span>Total das despesas</span><strong id="expense-total">R$ 0,00</strong></div>
+            <div class="capacity-card available"><span>Adiantado</span><strong id="expense-advance">R$ 0,00</strong></div>
+            <div class="capacity-card occupied"><span>Falta pagar</span><strong id="expense-remaining">R$ 0,00</strong></div>
+          </div>
+          <form id="expense-form" class="form-grid expense-form">
+            <input type="hidden" name="id" value="">
+            <label class="field field-wide">Nome da despesa
+              <input name="name" type="text" maxlength="120" required placeholder="Ex.: Buffet, decoração, som...">
+            </label>
+            <label class="field">Valor (R$)
+              <input name="amount" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="0,00">
+            </label>
+            <label class="field">Adiantamento (R$)
+              <input name="advance" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+            </label>
+            <div class="field field-wide expense-form-actions">
+              <button id="expense-cancel-edit" class="button secondary" type="button" hidden>Cancelar</button>
+              <button id="expense-submit" class="button primary" type="submit">Adicionar despesa</button>
+            </div>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Despesa</th><th>Valor</th><th>Adiantamento</th><th>Falta</th><th></th></tr></thead>
+              <tbody id="expense-list"></tbody>
+            </table>
+          </div>
+        </article>
       </div>
     </section>
   </main>

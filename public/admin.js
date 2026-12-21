@@ -16,9 +16,11 @@ function escapeHtml(value) {
 }
 
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const BRL2 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 let adminRegistrations = [];
 let ratePerPerson = 25;
+let expenses = [];
 
 async function adminApi(url, options = {}) {
   const response = await fetch(url, {
@@ -63,9 +65,10 @@ function registrationCard(row) {
 }
 
 async function loadAdminData() {
-  const [registrationData, foodData] = await Promise.all([
+  const [registrationData, foodData, expenseData] = await Promise.all([
     adminApi("/api/admin/registrations"),
     adminApi("/api/admin/food"),
+    adminApi("/api/admin/expenses"),
   ]);
   adminRegistrations = registrationData.registrations;
   ratePerPerson = registrationData.ratePerPerson || ratePerPerson;
@@ -73,6 +76,8 @@ async function loadAdminData() {
     ? registrationData.registrations.map(registrationCard).join("")
     : '<p class="empty">Nenhuma inscrição ativa.</p>';
   renderRateio();
+  expenses = expenseData.expenses;
+  renderExpenses();
   $("#admin-food-list").innerHTML = foodData.items.length
     ? foodData.items.map(row => `<tr>
         <td>${escapeHtml(row.name)}</td>
@@ -239,5 +244,94 @@ $$(".admin-tabs .nav-button").forEach(button => button.addEventListener("click",
 }));
 
 $("#rateio-search").addEventListener("input", renderRateio);
+
+function renderExpenses() {
+  const totalAmount = expenses.reduce((sum, item) => sum + item.amount, 0);
+  const totalAdvance = expenses.reduce((sum, item) => sum + item.advance, 0);
+  const totalRemaining = expenses.reduce((sum, item) => sum + item.remaining, 0);
+  $("#expense-total").textContent = BRL2.format(totalAmount);
+  $("#expense-advance").textContent = BRL2.format(totalAdvance);
+  $("#expense-remaining").textContent = BRL2.format(totalRemaining);
+  $("#expense-list").innerHTML = expenses.length
+    ? expenses.map(item => `<tr>
+        <td>${escapeHtml(item.name)}</td>
+        <td>${BRL2.format(item.amount)}</td>
+        <td>${item.hasAdvance
+          ? `<span class="rateio-tag paid">Sim</span> ${BRL2.format(item.advance)}`
+          : '<span class="rateio-tag pending">Não</span>'}</td>
+        <td>${BRL2.format(item.remaining)}</td>
+        <td><div class="row-actions">
+          <button class="icon-button" type="button" data-expense-edit="${item.id}">Editar</button>
+          <button class="icon-button" type="button" data-expense-delete="${item.id}">Excluir</button>
+        </div></td>
+      </tr>`).join("")
+    : '<tr><td colspan="5" class="empty">Nenhuma despesa cadastrada.</td></tr>';
+  $$("[data-expense-edit]").forEach(button => button.addEventListener("click", () => startEditExpense(Number(button.dataset.expenseEdit))));
+  $$("[data-expense-delete]").forEach(button => button.addEventListener("click", () => deleteExpense(Number(button.dataset.expenseDelete))));
+}
+
+function resetExpenseForm() {
+  const form = $("#expense-form");
+  form.reset();
+  form.elements.id.value = "";
+  $("#expense-submit").textContent = "Adicionar despesa";
+  $("#expense-cancel-edit").hidden = true;
+}
+
+function startEditExpense(id) {
+  const expense = expenses.find(item => item.id === id);
+  if (!expense) return;
+  const form = $("#expense-form");
+  form.elements.id.value = expense.id;
+  form.elements.name.value = expense.name;
+  form.elements.amount.value = expense.amount;
+  form.elements.advance.value = expense.advance;
+  $("#expense-submit").textContent = "Salvar alterações";
+  $("#expense-cancel-edit").hidden = false;
+  form.elements.name.focus();
+}
+
+async function deleteExpense(id) {
+  if (!await siteConfirm({
+    title: "Excluir despesa?",
+    message: "Esta despesa será removida da lista do rateio.",
+    confirmLabel: "Excluir",
+    danger: true,
+  })) return;
+  try {
+    await adminApi(`/api/admin/expenses/${id}`, { method: "DELETE" });
+    if ($("#expense-form").elements.id.value === String(id)) resetExpenseForm();
+    toast("Despesa excluída.");
+    await loadAdminData();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+$("#expense-cancel-edit").addEventListener("click", resetExpenseForm);
+
+$("#expense-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const id = form.get("id");
+  const payload = {
+    name: form.get("name"),
+    amount: form.get("amount"),
+    advance: form.get("advance") || 0,
+  };
+  const submit = $("#expense-submit");
+  submit.disabled = true;
+  try {
+    if (id) await adminApi(`/api/admin/expenses/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+    else await adminApi("/api/admin/expenses", { method: "POST", body: JSON.stringify(payload) });
+    resetExpenseForm();
+    toast(id ? "Despesa atualizada." : "Despesa adicionada.");
+    await loadAdminData();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 initialize();

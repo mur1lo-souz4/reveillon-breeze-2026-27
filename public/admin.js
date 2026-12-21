@@ -15,6 +15,11 @@ function escapeHtml(value) {
   return element.innerHTML;
 }
 
+const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+let adminRegistrations = [];
+let ratePerPerson = 25;
+
 async function adminApi(url, options = {}) {
   const response = await fetch(url, {
     ...options,
@@ -62,9 +67,12 @@ async function loadAdminData() {
     adminApi("/api/admin/registrations"),
     adminApi("/api/admin/food"),
   ]);
+  adminRegistrations = registrationData.registrations;
+  ratePerPerson = registrationData.ratePerPerson || ratePerPerson;
   $("#admin-registrations").innerHTML = registrationData.registrations.length
     ? registrationData.registrations.map(registrationCard).join("")
     : '<p class="empty">Nenhuma inscrição ativa.</p>';
+  renderRateio();
   $("#admin-food-list").innerHTML = foodData.items.length
     ? foodData.items.map(row => `<tr>
         <td>${escapeHtml(row.name)}</td>
@@ -181,5 +189,55 @@ $("#admin-logout").addEventListener("click", async () => {
     toast(error.message);
   }
 });
+
+function renderRateio() {
+  document.querySelectorAll(".rateio-per-person").forEach(el => { el.textContent = String(ratePerPerson); });
+  const amountOf = row => row.counted * ratePerPerson;
+  const totalExpected = adminRegistrations.reduce((sum, row) => sum + amountOf(row), 0);
+  const totalPaid = adminRegistrations.reduce((sum, row) => sum + (row.rateioPaid ? amountOf(row) : 0), 0);
+  $("#rateio-total-expected").textContent = BRL.format(totalExpected);
+  $("#rateio-total-paid").textContent = BRL.format(totalPaid);
+  $("#rateio-total-pending").textContent = BRL.format(totalExpected - totalPaid);
+
+  const query = ($("#rateio-search").value || "").trim().toLowerCase();
+  const rows = query
+    ? adminRegistrations.filter(row => row.name.toLowerCase().includes(query))
+    : adminRegistrations;
+  $("#rateio-list").innerHTML = rows.length
+    ? rows.map(row => `<tr class="${row.rateioPaid ? "rateio-row-paid" : ""}">
+        <td><input type="checkbox" class="rateio-check" data-rateio-id="${row.id}" ${row.rateioPaid ? "checked" : ""} aria-label="Marcar rateio como pago"></td>
+        <td>${escapeHtml(row.name)}${row.companionCount ? `<span class="rateio-companions"> +${row.companionCount} acomp.</span>` : ""}</td>
+        <td>${escapeHtml(row.apartment)}</td>
+        <td>${row.counted}</td>
+        <td>${BRL.format(amountOf(row))}</td>
+        <td><span class="rateio-tag ${row.rateioPaid ? "paid" : "pending"}">${row.rateioPaid ? "Pago" : "Pendente"}</span>${row.status === "waitlist" ? ' <span class="admin-status">(espera)</span>' : ""}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="6" class="empty">Nenhum cadastro encontrado.</td></tr>';
+  $$("[data-rateio-id]").forEach(box => box.addEventListener("change", () => toggleRateio(Number(box.dataset.rateioId), box.checked)));
+}
+
+async function toggleRateio(id, paid) {
+  try {
+    await adminApi(`/api/admin/registrations/${id}/rateio`, {
+      method: "POST",
+      body: JSON.stringify({ paid }),
+    });
+    const registration = adminRegistrations.find(row => row.id === id);
+    if (registration) registration.rateioPaid = paid;
+    renderRateio();
+    toast(paid ? "Rateio marcado como pago." : "Rateio marcado como pendente.");
+  } catch (error) {
+    toast(error.message);
+    renderRateio();
+  }
+}
+
+$$(".admin-tabs .nav-button").forEach(button => button.addEventListener("click", () => {
+  const tab = button.dataset.tab;
+  $$(".admin-tabs .nav-button").forEach(other => other.classList.toggle("active", other === button));
+  $$(".admin-tab-panel").forEach(panel => panel.classList.toggle("active", panel.id === `tab-${tab}`));
+}));
+
+$("#rateio-search").addEventListener("input", renderRateio);
 
 initialize();

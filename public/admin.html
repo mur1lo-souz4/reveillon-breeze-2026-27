@@ -46,26 +46,59 @@
         <button id="admin-logout" class="button secondary" type="button">Sair</button>
       </div>
 
-      <article class="card admin-card">
-        <div class="card-heading">
-          <h3>Inscrições ativas</h3>
-          <button id="clear-registrations" class="button danger-button" type="button">Limpar inscrições</button>
-        </div>
-        <p class="form-note">Os nomes dos acompanhantes são exibidos somente nesta área protegida. Limpar remove todas as inscrições e as comidas/bebidas vinculadas a elas.</p>
-        <div id="admin-registrations" class="admin-list"></div>
-      </article>
+      <nav class="nav admin-tabs" role="tablist" aria-label="Seções da administração">
+        <button class="nav-button active" type="button" data-tab="inscricoes">Inscrições</button>
+        <button class="nav-button" type="button" data-tab="comidas">Comidas e bebidas</button>
+        <button class="nav-button" type="button" data-tab="rateio">Rateio</button>
+      </nav>
 
-      <article class="card admin-card">
-        <div class="card-heading">
-          <h3>Comidas e bebidas</h3>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th>Pessoas</th><th></th></tr></thead>
-            <tbody id="admin-food-list"></tbody>
-          </table>
-        </div>
-      </article>
+      <div id="tab-inscricoes" class="admin-tab-panel active">
+        <article class="card admin-card">
+          <div class="card-heading">
+            <h3>Inscrições ativas</h3>
+            <button id="clear-registrations" class="button danger-button" type="button">Limpar inscrições</button>
+          </div>
+          <p class="form-note">Os nomes dos acompanhantes são exibidos somente nesta área protegida. Limpar remove todas as inscrições e as comidas/bebidas vinculadas a elas.</p>
+          <div id="admin-registrations" class="admin-list"></div>
+        </article>
+      </div>
+
+      <div id="tab-comidas" class="admin-tab-panel">
+        <article class="card admin-card">
+          <div class="card-heading">
+            <h3>Comidas e bebidas</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th>Pessoas</th><th></th></tr></thead>
+              <tbody id="admin-food-list"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+
+      <div id="tab-rateio" class="admin-tab-panel">
+        <article class="card admin-card">
+          <div class="card-heading">
+            <h3>Rateio · R$ <span class="rateio-per-person">25</span> por pessoa</h3>
+          </div>
+          <p class="form-note">Marque a caixa no nome do titular quando o rateio do cadastro estiver pago. O valor é calculado multiplicando R$ <span class="rateio-per-person">25</span> pelo total de pessoas (titular + acompanhantes).</p>
+          <div class="totals-grid rateio-totals">
+            <div class="capacity-card"><span>Total previsto</span><strong id="rateio-total-expected">R$ 0</strong></div>
+            <div class="capacity-card available"><span>Arrecadado</span><strong id="rateio-total-paid">R$ 0</strong></div>
+            <div class="capacity-card occupied"><span>Pendente</span><strong id="rateio-total-pending">R$ 0</strong></div>
+          </div>
+          <label class="field field-wide rateio-search-field">Pesquisar por nome
+            <input id="rateio-search" type="search" placeholder="Digite um nome..." autocomplete="off">
+          </label>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Pago</th><th>Nome</th><th>Apto/Torre</th><th>Pessoas</th><th>Valor</th><th>Status</th></tr></thead>
+              <tbody id="rateio-list"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
     </section>
   </main>
 

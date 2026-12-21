@@ -258,6 +258,18 @@ button { cursor: pointer; }
 .admin-companions { margin: 8px 0 0; padding-left: 20px; }
 .admin-companions li + li { margin-top: 4px; }
 
+.admin-tabs { margin: 24px 0 12px; border-bottom: 1px solid var(--line); gap: 2px; }
+.admin-tab-panel { display: none; }
+.admin-tab-panel.active { display: block; }
+.rateio-totals { margin-top: 18px; }
+.rateio-search-field { max-width: 360px; margin: 4px 0 8px; }
+.rateio-companions { color: var(--muted); font-weight: 600; font-size: 12px; }
+.rateio-check { width: 20px; height: 20px; accent-color: var(--green-700); cursor: pointer; }
+.rateio-row-paid { background: var(--green-100); }
+.rateio-tag { font-size: 12px; font-weight: 800; }
+.rateio-tag.paid { color: var(--green-700); }
+.rateio-tag.pending { color: var(--wait); }
+
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th { padding: 10px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; text-align: left; text-transform: uppercase; }

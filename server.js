@@ -25,6 +25,7 @@ const INSCRIPTION_OPEN_AT = process.env.INSCRIPTION_OPEN_AT
   ? new Date(process.env.INSCRIPTION_OPEN_AT).getTime()
   : new Date("2026-12-16T09:00:00-03:00").getTime();
 const OCCUPANCY_LIMIT = 90;
+const RATEIO_PER_PERSON = 25;
 const ADMIN_SESSION_COOKIE = "breeze_admin_session";
 const ADMIN_LOGIN_LIMIT = 10;
 const ADMIN_LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -99,6 +100,7 @@ async function initializeDatabase() {
   await addColumnIfMissing("registrations", "companions_json", "TEXT NOT NULL DEFAULT '[]'");
   await addColumnIfMissing("food_items", "registration_id", "INTEGER REFERENCES registrations(id)");
   await addColumnIfMissing("registrations", "device_id_hash", "TEXT NOT NULL DEFAULT ''");
+  await addColumnIfMissing("registrations", "rateio_paid", "INTEGER NOT NULL DEFAULT 0");
   await addColumnIfMissing("food_items", "device_id_hash", "TEXT NOT NULL DEFAULT ''");
   await run("CREATE INDEX IF NOT EXISTS food_items_registration ON food_items(registration_id)");
 }
@@ -228,6 +230,8 @@ function adminRegistration(row) {
     counted: row.counted,
     companions,
     companionCount: Math.max(row.counted - 1, 0),
+    rateioPaid: Boolean(row.rateio_paid),
+    amount: row.counted * RATEIO_PER_PERSON,
     createdAt: row.created_at,
   };
 }
@@ -521,8 +525,8 @@ async function handleApi(req, res, url) {
     return sendJson(res, 401, { error: "Entre na conta administrativa para continuar." });
   }
   if (url.pathname === "/api/admin/registrations" && method === "GET") {
-    const rows = await all("SELECT id, name, apartment, status, counted, companions_json, created_at FROM registrations WHERE status != 'cancelled' ORDER BY status DESC, created_at ASC, id ASC");
-    return sendJson(res, 200, { registrations: rows.map(adminRegistration) });
+    const rows = await all("SELECT id, name, apartment, status, counted, companions_json, rateio_paid, created_at FROM registrations WHERE status != 'cancelled' ORDER BY status DESC, created_at ASC, id ASC");
+    return sendJson(res, 200, { registrations: rows.map(adminRegistration), ratePerPerson: RATEIO_PER_PERSON });
   }
   if (url.pathname === "/api/admin/food" && method === "GET") {
     const rows = await all(`
@@ -558,6 +562,17 @@ async function handleApi(req, res, url) {
       "",
       true,
     ));
+  }
+  const adminRateioMatch = url.pathname.match(/^\/api\/admin\/registrations\/(\d+)\/rateio$/);
+  if (adminRateioMatch && method === "POST") {
+    const body = await readJson(req);
+    const paid = body.paid ? 1 : 0;
+    const result = await run(
+      "UPDATE registrations SET rateio_paid = ?, updated_at = ? WHERE id = ? AND status != 'cancelled'",
+      [paid, nowIso(), Number(adminRateioMatch[1])],
+    );
+    if (Number(result.rowsAffected) === 0) return sendJson(res, 404, { error: "Cadastro não encontrado." });
+    return sendJson(res, 200, { id: Number(adminRateioMatch[1]), rateioPaid: Boolean(paid) });
   }
   const adminFoodMatch = url.pathname.match(/^\/api\/admin\/food\/(\d+)$/);
   if (adminFoodMatch && method === "DELETE") {

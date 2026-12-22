@@ -21,6 +21,7 @@ const BRL2 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL"
 let adminRegistrations = [];
 let ratePerPerson = 25;
 let expenses = [];
+let editingRegistrationId = null;
 
 async function adminApi(url, options = {}) {
   const response = await fetch(url, {
@@ -60,7 +61,10 @@ function registrationCard(row) {
         <strong>Acompanhantes (${row.companionCount})</strong>
         ${names}
       </div>
-      <button class="icon-button" type="button" data-admin-cancel="${row.id}">Desinscrever</button>
+      <div class="row-actions admin-registration-actions">
+        <button class="icon-button" type="button" data-admin-edit="${row.id}">Editar</button>
+        <button class="icon-button" type="button" data-admin-cancel="${row.id}">Desinscrever</button>
+      </div>
     </article>`;
 }
 
@@ -88,6 +92,7 @@ async function loadAdminData() {
       </tr>`).join("")
     : '<tr><td colspan="5" class="empty">Nenhum item cadastrado.</td></tr>';
   $$("[data-admin-cancel]").forEach(button => button.addEventListener("click", () => cancelRegistration(Number(button.dataset.adminCancel))));
+  $$("[data-admin-edit]").forEach(button => button.addEventListener("click", () => openEditDialog(Number(button.dataset.adminEdit))));
   $$("[data-admin-food-delete]").forEach(button => button.addEventListener("click", () => deleteFood(Number(button.dataset.adminFoodDelete))));
 }
 
@@ -331,6 +336,85 @@ $("#expense-form").addEventListener("submit", async event => {
     toast(error.message);
   } finally {
     submit.disabled = false;
+  }
+});
+
+function populateEditDialog(id) {
+  const registration = adminRegistrations.find(row => row.id === id);
+  if (!registration) return false;
+  const form = $("#admin-edit-form");
+  form.elements.name.value = registration.name;
+  form.elements.apartment.value = registration.apartment;
+  form.elements.companions.value = (registration.companions || []).join("\n");
+
+  const personSelect = $("#admin-move-person");
+  personSelect.innerHTML = (registration.companions || []).length
+    ? registration.companions.map((name, index) => `<option value="${index}">${escapeHtml(name)}</option>`).join("")
+    : '<option value="">Sem acompanhantes</option>';
+
+  const targets = adminRegistrations.filter(row => row.id !== id);
+  const targetSelect = $("#admin-move-target");
+  targetSelect.innerHTML = targets.length
+    ? targets.map(row => `<option value="${row.id}">${escapeHtml(row.name)} — ${escapeHtml(row.apartment)}</option>`).join("")
+    : '<option value="">Nenhum outro grupo</option>';
+
+  const canMove = (registration.companions || []).length > 0 && targets.length > 0;
+  $("#admin-move-person").disabled = !canMove;
+  $("#admin-move-target").disabled = !canMove;
+  $("#admin-move-button").disabled = !canMove;
+  return true;
+}
+
+function openEditDialog(id) {
+  editingRegistrationId = id;
+  if (!populateEditDialog(id)) return;
+  const dialog = $("#admin-edit-dialog");
+  if (!dialog.open) dialog.showModal();
+}
+
+$("#admin-edit-cancel").addEventListener("click", () => $("#admin-edit-dialog").close());
+
+$("#admin-edit-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const submit = event.currentTarget.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    await adminApi(`/api/admin/registrations/${editingRegistrationId}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        name: form.get("name"),
+        apartment: form.get("apartment"),
+        companions: form.get("companions"),
+      }),
+    });
+    $("#admin-edit-dialog").close();
+    toast("Inscrição atualizada.");
+    await loadAdminData();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+$("#admin-move-button").addEventListener("click", async () => {
+  const companionIndex = $("#admin-move-person").value;
+  const targetId = $("#admin-move-target").value;
+  if (companionIndex === "" || targetId === "") return;
+  const button = $("#admin-move-button");
+  button.disabled = true;
+  try {
+    const result = await adminApi(`/api/admin/registrations/${editingRegistrationId}/move`, {
+      method: "POST",
+      body: JSON.stringify({ companionIndex: Number(companionIndex), targetId: Number(targetId) }),
+    });
+    toast(`${result.movedName} movido(a) de grupo.`);
+    await loadAdminData();
+    populateEditDialog(editingRegistrationId);
+  } catch (error) {
+    toast(error.message);
+    button.disabled = false;
   }
 });
 

@@ -136,6 +136,37 @@
     </section>
   </main>
 
+  <dialog id="admin-edit-dialog" class="edit-dialog">
+    <form id="admin-edit-form" class="edit-dialog-form">
+      <h2>Editar inscrição</h2>
+      <label class="field">Nome do titular
+        <input name="name" type="text" maxlength="100" required>
+      </label>
+      <label class="field">Apto/Torre
+        <input name="apartment" type="text" maxlength="60" required>
+      </label>
+      <label class="field">Acompanhantes (um nome por linha)
+        <textarea name="companions" rows="6" placeholder="Um nome por linha"></textarea>
+      </label>
+      <p class="form-note">O total de pessoas do grupo é o titular mais os acompanhantes listados.</p>
+
+      <div class="admin-move-section">
+        <h3>Mover acompanhante para outro grupo</h3>
+        <p class="form-note">Salve as alterações antes de mover — mover usa os dados já salvos.</p>
+        <div class="admin-move-controls">
+          <select id="admin-move-person" aria-label="Acompanhante a mover"></select>
+          <select id="admin-move-target" aria-label="Grupo de destino"></select>
+          <button id="admin-move-button" class="button secondary" type="button">Mover</button>
+        </div>
+      </div>
+
+      <div class="edit-dialog-actions">
+        <button id="admin-edit-cancel" class="button secondary" type="button">Cancelar</button>
+        <button class="button primary" type="submit">Salvar alterações</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/dialog.js"></script>
   <script src="/admin.js"></script>

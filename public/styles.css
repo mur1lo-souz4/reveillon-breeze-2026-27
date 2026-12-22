@@ -272,6 +272,15 @@ button { cursor: pointer; }
 .expense-form { margin: 4px 0 10px; align-items: end; }
 .expense-form-actions { flex-direction: row; justify-content: flex-end; align-items: center; gap: 8px; }
 .expense-form-actions .button { min-height: 44px; }
+.admin-registration-actions { justify-content: flex-start; gap: 8px; margin-top: 4px; }
+.admin-move-section { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.admin-move-section h3 { margin: 0 0 4px; font-family: Georgia, "Times New Roman", serif; font-size: 18px; }
+.admin-move-controls { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 10px; }
+.admin-move-controls select { min-height: 46px; border: 1px solid #cbd7d3; border-radius: 7px; padding: 8px 10px; background: var(--white); color: var(--ink); min-width: 0; }
+.admin-move-controls .button { min-height: 46px; }
+@media (max-width: 720px) {
+  .admin-move-controls { grid-template-columns: 1fr; }
+}
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }

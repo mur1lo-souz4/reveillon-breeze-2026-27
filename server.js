@@ -446,6 +446,96 @@ async function cancelRegistrationWithAuthorization(id, deviceIdHash, isAdmin) {
   return { cancelled: true, promoted };
 }
 
+async function adminUpdateRegistration(id, body) {
+  const name = cleanText(body.name, 100);
+  const apartment = cleanText(body.apartment, 60);
+  if (!name || !apartment) throw { status: 400, message: "Informe nome e Apto/Torre." };
+  const companions = textLines(body.companions, OCCUPANCY_LIMIT - 1, 100);
+  const counted = companions.length + 1;
+  const timestamp = nowIso();
+  const transaction = await db.transaction("write");
+  let promoted;
+  try {
+    const row = await one(createStatements.byRegistrationId, [id], transaction);
+    if (!row || row.status === "cancelled") throw { status: 404, message: "Cadastro nao encontrado." };
+    const occupancy = await occupancyValue(transaction);
+    const occupiedWithoutRegistration = row.status === "confirmed" ? occupancy - row.counted : occupancy;
+    if (row.status === "confirmed" && occupiedWithoutRegistration + counted > OCCUPANCY_LIMIT) {
+      throw { status: 409, message: "Nao ha vagas suficientes para aumentar este grupo. Reduza o numero de acompanhantes." };
+    }
+    await run(
+      "UPDATE registrations SET name = ?, apartment = ?, counted = ?, companions_json = ?, updated_at = ? WHERE id = ?",
+      [name, apartment, counted, JSON.stringify(companions), timestamp, id],
+      transaction,
+    );
+    await run(
+      "UPDATE food_items SET name = ?, apartment = ?, people = ?, updated_at = ? WHERE registration_id = ?",
+      [name, apartment, counted, timestamp, id],
+      transaction,
+    );
+    promoted = await promoteWaitlist(transaction);
+    await transaction.commit();
+  } catch (error) {
+    if (!transaction.closed) await transaction.rollback();
+    throw error;
+  } finally {
+    transaction.close();
+  }
+  broadcast("registrations", { changed: true, promoted });
+  broadcast("food", { changed: true });
+  return { updated: true, promoted };
+}
+
+async function moveCompanion(sourceId, companionIndex, targetId) {
+  if (sourceId === targetId) throw { status: 400, message: "Escolha um grupo de destino diferente da origem." };
+  if (!Number.isInteger(companionIndex) || companionIndex < 0) throw { status: 400, message: "Acompanhante invalido." };
+  const timestamp = nowIso();
+  const transaction = await db.transaction("write");
+  let promoted;
+  let movedName;
+  try {
+    const source = await one(createStatements.byRegistrationId, [sourceId], transaction);
+    const target = await one(createStatements.byRegistrationId, [targetId], transaction);
+    if (!source || source.status === "cancelled") throw { status: 404, message: "Grupo de origem nao encontrado." };
+    if (!target || target.status === "cancelled") throw { status: 404, message: "Grupo de destino nao encontrado." };
+    const sourceCompanions = JSON.parse(source.companions_json || "[]");
+    if (companionIndex >= sourceCompanions.length) throw { status: 400, message: "Acompanhante invalido." };
+    [movedName] = sourceCompanions.splice(companionIndex, 1);
+    const targetCompanions = JSON.parse(target.companions_json || "[]");
+    targetCompanions.push(movedName);
+    const newSourceCounted = sourceCompanions.length + 1;
+    const newTargetCounted = targetCompanions.length + 1;
+    if (newTargetCounted > OCCUPANCY_LIMIT) throw { status: 409, message: "O grupo de destino ficaria grande demais." };
+    const occupancy = await occupancyValue(transaction);
+    let projected = occupancy;
+    if (source.status === "confirmed") projected += newSourceCounted - source.counted;
+    if (target.status === "confirmed") projected += newTargetCounted - target.counted;
+    if (projected > OCCUPANCY_LIMIT) throw { status: 409, message: "Nao ha vagas suficientes no grupo de destino." };
+    await run(
+      "UPDATE registrations SET counted = ?, companions_json = ?, updated_at = ? WHERE id = ?",
+      [newSourceCounted, JSON.stringify(sourceCompanions), timestamp, sourceId],
+      transaction,
+    );
+    await run(
+      "UPDATE registrations SET counted = ?, companions_json = ?, updated_at = ? WHERE id = ?",
+      [newTargetCounted, JSON.stringify(targetCompanions), timestamp, targetId],
+      transaction,
+    );
+    await run("UPDATE food_items SET people = ?, updated_at = ? WHERE registration_id = ?", [newSourceCounted, timestamp, sourceId], transaction);
+    await run("UPDATE food_items SET people = ?, updated_at = ? WHERE registration_id = ?", [newTargetCounted, timestamp, targetId], transaction);
+    promoted = await promoteWaitlist(transaction);
+    await transaction.commit();
+  } catch (error) {
+    if (!transaction.closed) await transaction.rollback();
+    throw error;
+  } finally {
+    transaction.close();
+  }
+  broadcast("registrations", { changed: true, promoted });
+  broadcast("food", { changed: true });
+  return { moved: true, movedName, promoted };
+}
+
 async function createFood(body, deviceIdHash) {
   const name = cleanText(body.name, 100);
   const apartment = cleanText(body.apartment, 60);
@@ -641,6 +731,29 @@ async function handleApi(req, res, url) {
     );
     if (Number(result.rowsAffected) === 0) return sendJson(res, 404, { error: "Cadastro não encontrado." });
     return sendJson(res, 200, { id: Number(adminRateioMatch[1]), rateioPaid: Boolean(paid) });
+  }
+  const adminMoveMatch = url.pathname.match(/^\/api\/admin\/registrations\/(\d+)\/move$/);
+  if (adminMoveMatch && method === "POST") {
+    try {
+      const body = await readJson(req);
+      return sendJson(res, 200, await moveCompanion(
+        Number(adminMoveMatch[1]),
+        Number(body.companionIndex),
+        Number(body.targetId),
+      ));
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      throw error;
+    }
+  }
+  const adminRegEditMatch = url.pathname.match(/^\/api\/admin\/registrations\/(\d+)$/);
+  if (adminRegEditMatch && method === "PUT") {
+    try {
+      return sendJson(res, 200, await adminUpdateRegistration(Number(adminRegEditMatch[1]), await readJson(req)));
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      throw error;
+    }
   }
   if (url.pathname === "/api/admin/expenses" && method === "GET") {
     const rows = await all("SELECT id, name, amount_cents, advance_cents, created_at FROM rateio_expenses ORDER BY created_at DESC, id DESC");

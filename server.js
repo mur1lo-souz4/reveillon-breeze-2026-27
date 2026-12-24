@@ -561,7 +561,7 @@ async function createFoodForDevice(body, deviceIdHash) {
   if (!registration) throw { status: 400, message: "Faca sua inscricao antes de adicionar comidas e bebidas." };
   const item = cleanText(body.item, 200);
   if (!item) throw { status: 400, message: "Informe a comida ou bebida." };
-  await assertFoodItemAvailable(item);
+  if (body.kind !== "drink") await assertFoodItemAvailable(item);
   const timestamp = nowIso();
   const result = await run(
     "INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, device_id_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -577,7 +577,7 @@ async function createFood(body, deviceIdHash) {
   const item = cleanText(body.item, 200);
   const people = integerValue(body.people, 1, 80);
   if (!name || !apartment || !item || people === null) throw { status: 400, message: "Preencha todos os campos da lista de comidas e bebidas." };
-  await assertFoodItemAvailable(item);
+  if (body.kind !== "drink") await assertFoodItemAvailable(item);
   const timestamp = nowIso();
   const result = await run(
     "INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, device_id_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

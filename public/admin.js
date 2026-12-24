@@ -548,10 +548,11 @@ $("#admin-food-form").addEventListener("submit", async event => {
     toast("Informe o sabor e a quantidade da bebida.");
     return;
   }
-  const items = [
-    resolveAdminItem("#admin-food-item", "#admin-food-item-other"),
-    resolveAdminDrink(),
-  ].filter(Boolean);
+  const food = resolveAdminItem("#admin-food-item", "#admin-food-item-other");
+  const payloads = [];
+  if (food) payloads.push({ item: food, kind: "food" });
+  const drink = resolveAdminDrink();
+  if (drink) payloads.push({ item: drink, kind: "drink" });
   if (!String(form.get("name") || "").trim()) {
     toast("Selecione o nome do inscrito.");
     return;
@@ -560,24 +561,24 @@ $("#admin-food-form").addEventListener("submit", async event => {
     toast("Selecione o apartamento.");
     return;
   }
-  if (!items.length) {
+  if (!payloads.length) {
     toast("Escolha uma comida e/ou uma bebida.");
     return;
   }
-  const full = items.find(foodItemIsFull);
-  if (full) {
-    toast(`"${full}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
+  if (food && foodItemIsFull(food)) {
+    toast(`"${food}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outra comida.`);
     return;
   }
   submit.disabled = true;
   try {
-    for (const item of items) {
+    for (const payload of payloads) {
       await adminApi("/api/admin/food", {
         method: "POST",
         body: JSON.stringify({
           name: form.get("name"),
           apartment: form.get("apartment"),
-          item,
+          item: payload.item,
+          kind: payload.kind,
           people: Number(form.get("people")),
         }),
       });
@@ -590,7 +591,7 @@ $("#admin-food-form").addEventListener("submit", async event => {
     $("#admin-food-apartment").dispatchEvent(new Event("change"));
     updateAdminFoodOtherField();
     updateAdminDrinkOtherField();
-    toast(items.length > 1 ? "Itens adicionados." : "Item adicionado.");
+    toast(payloads.length > 1 ? "Itens adicionados." : "Item adicionado.");
     await loadAdminData();
   } catch (error) {
     toast(error.message);

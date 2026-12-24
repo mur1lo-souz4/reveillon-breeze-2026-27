@@ -354,30 +354,34 @@ $("#food-form").addEventListener("submit", async event => {
   event.preventDefault();
   const formElement = event.currentTarget;
   const submit = $("#food-submit");
-  if ($("#drink-item-select").value && !$("#drink-item-other").value.trim()) {
+  const food = resolveItem("#food-item-select", "#food-item-other");
+  if (!food) {
+    toast("Escolha uma comida.");
+    return;
+  }
+  if (!$("#drink-item-select").value) {
+    toast("Escolha uma bebida.");
+    return;
+  }
+  if (!$("#drink-item-other").value.trim()) {
     toast("Informe o sabor e a quantidade da bebida.");
     return;
   }
-  const items = [
-    resolveItem("#food-item-select", "#food-item-other"),
-    resolveDrink(),
-  ].filter(Boolean);
-  if (!items.length) {
-    toast("Escolha uma comida e/ou uma bebida.");
+  if (foodItemIsFull(food)) {
+    toast(`"${food}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outra comida.`);
     return;
   }
-  const full = items.find(foodItemIsFull);
-  if (full) {
-    toast(`"${full}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
-    return;
-  }
+  const payloads = [
+    { item: food, kind: "food" },
+    { item: resolveDrink(), kind: "drink" },
+  ];
   submit.disabled = true;
   try {
-    for (const item of items) {
+    for (const payload of payloads) {
       await api("/api/food", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ item }),
+        body: JSON.stringify(payload),
       });
     }
     formElement.reset();
@@ -385,7 +389,7 @@ $("#food-form").addEventListener("submit", async event => {
     $("#drink-item-select").dispatchEvent(new Event("change"));
     updateFoodOtherField();
     updateDrinkOtherField();
-    toast(items.length > 1 ? "Itens adicionados à lista!" : "Item adicionado à lista!");
+    toast("Comida e bebida adicionadas à lista!");
     await loadFood();
   } catch (error) {
     toast(error.message);

@@ -15,12 +15,18 @@ function escapeHtml(value) {
   return element.innerHTML;
 }
 
+function escapeAttr(value) {
+  return escapeHtml(value).replace(/"/g, "&quot;");
+}
+
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const BRL2 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 let adminRegistrations = [];
 let ratePerPerson = 25;
 let expenses = [];
+let foodItems = [];
+let foodPersonApartments = new Map();
 let editingRegistrationId = null;
 
 async function adminApi(url, options = {}) {
@@ -79,12 +85,14 @@ async function loadAdminData() {
   $("#summary-registrations").textContent = adminRegistrations.length;
   $("#summary-apartments").textContent = new Set(adminRegistrations.map(row => row.apartment.trim().toLowerCase())).size;
   $("#summary-people").textContent = adminRegistrations.reduce((sum, row) => sum + row.counted, 0);
+  populateFoodFormOptions();
   $("#admin-registrations").innerHTML = registrationData.registrations.length
     ? registrationData.registrations.map(registrationCard).join("")
     : '<p class="empty">Nenhuma inscrição ativa.</p>';
   renderRateio();
   expenses = expenseData.expenses;
   renderExpenses();
+  foodItems = foodData.items;
   $("#admin-food-list").innerHTML = foodData.items.length
     ? foodData.items.map(row => `<tr>
         <td>${escapeHtml(row.name)}</td>
@@ -375,6 +383,51 @@ function openEditDialog(id) {
   if (!dialog.open) dialog.showModal();
 }
 
+function populateFoodFormOptions() {
+  const nameSelect = $("#admin-food-name");
+  const apartmentSelect = $("#admin-food-apartment");
+  if (!nameSelect || !apartmentSelect) return;
+
+  const peopleSeen = new Set();
+  const people = [];
+  const apartmentsByKey = new Map();
+  foodPersonApartments = new Map();
+
+  adminRegistrations.forEach(registration => {
+    const apartment = (registration.apartment || "").trim();
+    const apartmentKey = apartment.toLowerCase();
+    if (apartment && !apartmentsByKey.has(apartmentKey)) apartmentsByKey.set(apartmentKey, apartment);
+    const addPerson = name => {
+      const clean = (name || "").trim();
+      if (!clean) return;
+      const key = `${clean.toLowerCase()}||${apartmentKey}`;
+      if (peopleSeen.has(key)) return;
+      peopleSeen.add(key);
+      people.push({ name: clean, apartment });
+      if (!foodPersonApartments.has(clean)) foodPersonApartments.set(clean, apartment);
+    };
+    addPerson(registration.name);
+    (registration.companions || []).forEach(addPerson);
+  });
+
+  people.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const apartments = [...apartmentsByKey.values()].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+
+  const previousName = nameSelect.value;
+  const previousApartment = apartmentSelect.value;
+  nameSelect.innerHTML = '<option value="">Selecione um inscrito...</option>'
+    + people.map(person => `<option value="${escapeAttr(person.name)}">${escapeHtml(person.name)}</option>`).join("");
+  apartmentSelect.innerHTML = '<option value="">Selecione um apartamento...</option>'
+    + apartments.map(apartment => `<option value="${escapeAttr(apartment)}">${escapeHtml(apartment)}</option>`).join("");
+  if ([...nameSelect.options].some(option => option.value === previousName)) nameSelect.value = previousName;
+  if ([...apartmentSelect.options].some(option => option.value === previousApartment)) apartmentSelect.value = previousApartment;
+}
+
+$("#admin-food-name").addEventListener("change", () => {
+  const apartment = foodPersonApartments.get($("#admin-food-name").value);
+  if (apartment) $("#admin-food-apartment").value = apartment;
+});
+
 $("#admin-food-form").addEventListener("submit", async event => {
   event.preventDefault();
   const formElement = event.currentTarget;
@@ -401,6 +454,101 @@ $("#admin-food-form").addEventListener("submit", async event => {
     submit.disabled = false;
   }
 });
+
+function generateReport() {
+  const generatedAt = new Date().toLocaleString("pt-BR");
+  const confirmed = adminRegistrations.filter(row => row.status === "confirmed");
+  const waitlist = adminRegistrations.filter(row => row.status === "waitlist");
+  const totalPeople = adminRegistrations.reduce((sum, row) => sum + row.counted, 0);
+  const apartments = new Set(adminRegistrations.map(row => row.apartment.trim().toLowerCase())).size;
+
+  const peopleRows = adminRegistrations.length
+    ? adminRegistrations.map(row => `<tr>
+        <td>${escapeHtml(row.name)}</td>
+        <td>${escapeHtml(row.apartment)}</td>
+        <td>${row.status === "confirmed" ? "Confirmada" : "Lista de espera"}</td>
+        <td class="num">${row.counted}</td>
+        <td>${row.companions && row.companions.length ? escapeHtml(row.companions.join(", ")) : "—"}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="5" class="empty">Nenhuma inscrição.</td></tr>';
+
+  const foodRows = foodItems.length
+    ? foodItems.map(row => `<tr>
+        <td>${escapeHtml(row.name)}</td>
+        <td>${escapeHtml(row.apartment)}</td>
+        <td>${escapeHtml(row.item)}</td>
+        <td class="num">${row.people}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="4" class="empty">Nenhum item cadastrado.</td></tr>';
+
+  const html = `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatório — Réveillon Breeze Residence 2027</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px; font-family: Arial, Helvetica, sans-serif; color: #1d2927; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 10px; border-bottom: 2px solid #b89b5e; padding-bottom: 4px; }
+  .meta { color: #687673; font-size: 13px; margin-bottom: 18px; }
+  .cards { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+  .card { flex: 1 1 120px; border: 1px solid #dde5e2; border-radius: 8px; padding: 10px 12px; }
+  .card span { display: block; color: #687673; font-size: 12px; }
+  .card strong { font-size: 20px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #dde5e2; vertical-align: top; }
+  th { background: #f1f5f3; text-transform: uppercase; font-size: 11px; color: #687673; }
+  td.num, th.num { text-align: right; }
+  .empty { text-align: center; color: #687673; }
+  .noprint { margin-bottom: 20px; }
+  .noprint button { padding: 10px 16px; border: 0; border-radius: 7px; background: #173a35; color: #fff; font-weight: 700; cursor: pointer; }
+  @media print { .noprint { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="noprint"><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></div>
+  <h1>Réveillon Breeze Residence 2027 — Relatório</h1>
+  <p class="meta">Gerado em ${generatedAt}</p>
+
+  <div class="cards">
+    <div class="card"><span>Inscrições</span><strong>${adminRegistrations.length}</strong></div>
+    <div class="card"><span>Apartamentos</span><strong>${apartments}</strong></div>
+    <div class="card"><span>Pessoas</span><strong>${totalPeople}</strong></div>
+    <div class="card"><span>Confirmadas</span><strong>${confirmed.length}</strong></div>
+    <div class="card"><span>Lista de espera</span><strong>${waitlist.length}</strong></div>
+    <div class="card"><span>Itens de comida</span><strong>${foodItems.length}</strong></div>
+  </div>
+
+  <h2>Pessoas inscritas</h2>
+  <table>
+    <thead><tr><th>Titular</th><th>Apto/Torre</th><th>Status</th><th class="num">Pessoas</th><th>Acompanhantes</th></tr></thead>
+    <tbody>${peopleRows}</tbody>
+  </table>
+
+  <h2>Comidas e bebidas</h2>
+  <table>
+    <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th class="num">Pessoas</th></tr></thead>
+    <tbody>${foodRows}</tbody>
+  </table>
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, "_blank");
+  if (!win) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "relatorio-reveillon.html";
+    link.click();
+    toast("Relatório baixado.");
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+$("#admin-report").addEventListener("click", generateReport);
 
 $("#admin-edit-cancel").addEventListener("click", () => $("#admin-edit-dialog").close());
 

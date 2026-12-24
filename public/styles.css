@@ -162,7 +162,7 @@ button { cursor: pointer; }
 .field { display: flex; flex-direction: column; gap: 7px; color: var(--ink); font-size: 13px; font-weight: 800; }
 .field-wide { grid-column: 1 / -1; }
 .field-actions { justify-content: flex-end; }
-.field input, .field textarea {
+.field input, .field textarea, .field select {
   width: 100%;
   min-height: 46px;
   border: 1px solid var(--line);
@@ -173,7 +173,7 @@ button { cursor: pointer; }
   outline: none;
 }
 .field textarea { resize: vertical; }
-.field input:focus, .field textarea:focus { border-color: var(--green-700); box-shadow: 0 0 0 3px rgba(144,190,170,.18); }
+.field input:focus, .field textarea:focus, .field select:focus { border-color: var(--green-700); box-shadow: 0 0 0 3px rgba(144,190,170,.18); }
 .form-note { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 .button {
   min-height: 46px;
@@ -273,6 +273,8 @@ button { cursor: pointer; }
 .expense-form-actions { flex-direction: row; justify-content: flex-end; align-items: center; gap: 8px; }
 .expense-form-actions .button { min-height: 44px; }
 .admin-summary-grid { margin: 16px 0 20px; }
+.admin-heading-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.admin-heading-actions .button { flex: 0 0 auto; }
 .admin-registration-actions { justify-content: flex-start; gap: 8px; margin-top: 4px; }
 .admin-move-section { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
 .admin-move-section h3 { margin: 0 0 4px; font-family: Georgia, "Times New Roman", serif; font-size: 18px; }

@@ -43,7 +43,10 @@
           <p class="eyebrow">Acesso autorizado</p>
           <h2 id="admin-account-label">Administração</h2>
         </div>
-        <button id="admin-logout" class="button secondary" type="button">Sair</button>
+        <div class="admin-heading-actions">
+          <button id="admin-report" class="button secondary" type="button">Gerar relatório</button>
+          <button id="admin-logout" class="button secondary" type="button">Sair</button>
+        </div>
       </div>
 
       <nav class="nav admin-tabs" role="tablist" aria-label="Seções da administração">
@@ -75,10 +78,14 @@
           </div>
           <form id="admin-food-form" class="form-grid">
             <label class="field">Nome
-              <input name="name" type="text" maxlength="100" required placeholder="Nome de quem leva">
+              <select name="name" id="admin-food-name" required>
+                <option value="">Selecione um inscrito...</option>
+              </select>
             </label>
             <label class="field">Apto/Torre
-              <input name="apartment" type="text" maxlength="60" required placeholder="Ex.: 101 / Torre A">
+              <select name="apartment" id="admin-food-apartment" required>
+                <option value="">Selecione um apartamento...</option>
+              </select>
             </label>
             <label class="field">Comida/Bebida
               <input name="item" type="text" maxlength="200" required placeholder="O que vai levar">

@@ -27,6 +27,7 @@ let ratePerPerson = 25;
 let expenses = [];
 let foodItems = [];
 let foodPersonApartments = new Map();
+let foodApartmentPeople = new Map();
 let editingRegistrationId = null;
 
 async function adminApi(url, options = {}) {
@@ -415,11 +416,13 @@ function populateFoodFormOptions() {
   const people = [];
   const apartmentsByKey = new Map();
   foodPersonApartments = new Map();
+  foodApartmentPeople = new Map();
 
   adminRegistrations.forEach(registration => {
     const apartment = (registration.apartment || "").trim();
     const apartmentKey = apartment.toLowerCase();
     if (apartment && !apartmentsByKey.has(apartmentKey)) apartmentsByKey.set(apartmentKey, apartment);
+    if (apartment) foodApartmentPeople.set(apartmentKey, (foodApartmentPeople.get(apartmentKey) || 0) + (registration.counted || 0));
     const addPerson = name => {
       const clean = (name || "").trim();
       if (!clean) return;
@@ -453,6 +456,13 @@ $("#admin-food-name").addEventListener("change", () => {
     $("#admin-food-apartment").dispatchEvent(new Event("change"));
   }
 });
+
+function fillPeopleFromApartment() {
+  const apartmentKey = ($("#admin-food-apartment").value || "").trim().toLowerCase();
+  const total = foodApartmentPeople.get(apartmentKey);
+  if (total) $("#admin-food-form").elements.people.value = total;
+}
+$("#admin-food-apartment").addEventListener("change", fillPeopleFromApartment);
 
 const FOOD_ITEM_LIMIT = 2;
 const normalizeItem = value => String(value || "").trim().toLowerCase();

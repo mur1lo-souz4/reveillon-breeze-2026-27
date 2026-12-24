@@ -512,13 +512,28 @@ function updateAdminFoodOtherField() {
   updateAdminOtherField("#admin-food-item", "#admin-food-item-other-field", "#admin-food-item-other");
 }
 function updateAdminDrinkOtherField() {
-  updateAdminOtherField("#admin-drink-item", "#admin-drink-item-other-field", "#admin-drink-item-other");
+  const drink = $("#admin-drink-item").value;
+  const field = $("#admin-drink-item-other-field");
+  const input = $("#admin-drink-item-other");
+  const show = Boolean(drink);
+  field.hidden = !show;
+  input.required = show;
+  if (!show) { input.value = ""; return; }
+  input.placeholder = drink === "Suco" ? "Ex: Laranja 1L" : "Ex: Coca-Cola 2L";
 }
 
 function resolveAdminItem(selectId, otherInputId) {
   const selected = $(selectId).value;
   if (!selected) return "";
   return (selected === "__other__" ? $(otherInputId).value : selected).trim();
+}
+
+// Bebida = tipo + sabor/quantidade (ex: "Refrigerante — Coca-Cola 2L").
+function resolveAdminDrink() {
+  const drink = $("#admin-drink-item").value;
+  if (!drink) return "";
+  const detail = $("#admin-drink-item-other").value.trim();
+  return detail ? `${drink} — ${detail}` : drink;
 }
 
 $("#admin-food-item").addEventListener("change", updateAdminFoodOtherField);
@@ -529,9 +544,13 @@ $("#admin-food-form").addEventListener("submit", async event => {
   const formElement = event.currentTarget;
   const form = new FormData(formElement);
   const submit = $("#admin-food-submit");
+  if ($("#admin-drink-item").value && !$("#admin-drink-item-other").value.trim()) {
+    toast("Informe o sabor e a quantidade da bebida.");
+    return;
+  }
   const items = [
     resolveAdminItem("#admin-food-item", "#admin-food-item-other"),
-    resolveAdminItem("#admin-drink-item", "#admin-drink-item-other"),
+    resolveAdminDrink(),
   ].filter(Boolean);
   if (!String(form.get("name") || "").trim()) {
     toast("Selecione o nome do inscrito.");

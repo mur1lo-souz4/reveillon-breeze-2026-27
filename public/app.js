@@ -323,13 +323,28 @@ function updateFoodOtherField() {
   updateOtherField("#food-item-select", "#food-item-other-field", "#food-item-other");
 }
 function updateDrinkOtherField() {
-  updateOtherField("#drink-item-select", "#drink-item-other-field", "#drink-item-other");
+  const drink = $("#drink-item-select").value;
+  const field = $("#drink-item-other-field");
+  const input = $("#drink-item-other");
+  const show = Boolean(drink);
+  field.hidden = !show;
+  input.required = show;
+  if (!show) { input.value = ""; return; }
+  input.placeholder = drink === "Suco" ? "Ex: Laranja 1L" : "Ex: Coca-Cola 2L";
 }
 
 function resolveItem(selectId, otherInputId) {
   const selected = $(selectId).value;
   if (!selected) return "";
   return (selected === "__other__" ? $(otherInputId).value : selected).trim();
+}
+
+// Bebida = tipo + sabor/quantidade (ex: "Refrigerante — Coca-Cola 2L").
+function resolveDrink() {
+  const drink = $("#drink-item-select").value;
+  if (!drink) return "";
+  const detail = $("#drink-item-other").value.trim();
+  return detail ? `${drink} — ${detail}` : drink;
 }
 
 $("#food-item-select").addEventListener("change", updateFoodOtherField);
@@ -339,9 +354,13 @@ $("#food-form").addEventListener("submit", async event => {
   event.preventDefault();
   const formElement = event.currentTarget;
   const submit = $("#food-submit");
+  if ($("#drink-item-select").value && !$("#drink-item-other").value.trim()) {
+    toast("Informe o sabor e a quantidade da bebida.");
+    return;
+  }
   const items = [
     resolveItem("#food-item-select", "#food-item-other"),
-    resolveItem("#drink-item-select", "#drink-item-other"),
+    resolveDrink(),
   ].filter(Boolean);
   if (!items.length) {
     toast("Escolha uma comida e/ou uma bebida.");

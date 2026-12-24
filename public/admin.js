@@ -464,11 +464,11 @@ function generateReport() {
 
   const peopleRows = adminRegistrations.length
     ? adminRegistrations.map(row => `<tr>
-        <td>${escapeHtml(row.name)}</td>
+        <td><strong>${escapeHtml(row.name)}</strong></td>
         <td>${escapeHtml(row.apartment)}</td>
-        <td>${row.status === "confirmed" ? "Confirmada" : "Lista de espera"}</td>
+        <td><span class="status ${row.status === "confirmed" ? "ok" : "wait"}">${row.status === "confirmed" ? "Confirmada" : "Lista de espera"}</span></td>
         <td class="num">${row.counted}</td>
-        <td>${row.companions && row.companions.length ? escapeHtml(row.companions.join(", ")) : "—"}</td>
+        <td class="muted">${row.companions && row.companions.length ? escapeHtml(row.companions.join(", ")) : "—"}</td>
       </tr>`).join("")
     : '<tr><td colspan="5" class="empty">Nenhuma inscrição.</td></tr>';
 
@@ -489,49 +489,104 @@ function generateReport() {
 <title>Relatório — Réveillon Breeze Residence 2027</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 32px; font-family: Arial, Helvetica, sans-serif; color: #1d2927; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  h2 { font-size: 16px; margin: 28px 0 10px; border-bottom: 2px solid #b89b5e; padding-bottom: 4px; }
-  .meta { color: #687673; font-size: 13px; margin-bottom: 18px; }
-  .cards { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
-  .card { flex: 1 1 120px; border: 1px solid #dde5e2; border-radius: 8px; padding: 10px 12px; }
-  .card span { display: block; color: #687673; font-size: 12px; }
-  .card strong { font-size: 20px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; }
-  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #dde5e2; vertical-align: top; }
-  th { background: #f1f5f3; text-transform: uppercase; font-size: 11px; color: #687673; }
-  td.num, th.num { text-align: right; }
-  .empty { text-align: center; color: #687673; }
-  .noprint { margin-bottom: 20px; }
-  .noprint button { padding: 10px 16px; border: 0; border-radius: 7px; background: #173a35; color: #fff; font-weight: 700; cursor: pointer; }
-  @media print { .noprint { display: none; } body { padding: 0; } }
+  html, body { margin: 0; }
+  body {
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    color: #f2f0e9;
+    background:
+      radial-gradient(1100px 480px at 82% -12%, rgba(203,178,119,.14), transparent 60%),
+      #0c1210;
+    padding: 40px 24px 56px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sheet { max-width: 920px; margin: 0 auto; }
+  .toolbar { margin-bottom: 20px; }
+  .toolbar button {
+    padding: 11px 20px; border: 1px solid #cbb277; border-radius: 999px;
+    background: transparent; color: #e8d9b2; font-weight: 700; letter-spacing: .3px; cursor: pointer;
+  }
+  .hero {
+    position: relative; overflow: hidden; display: flex; align-items: center; gap: 22px;
+    border: 1px solid rgba(225,235,229,.18); border-radius: 16px;
+    background: linear-gradient(160deg, #16221d, #0e1613);
+    padding: 32px; margin-bottom: 26px;
+  }
+  .hero::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, #cbb277, transparent); }
+  .mark {
+    flex: 0 0 auto; width: 64px; height: 64px; display: grid; place-items: center;
+    border: 1px solid #cbb277; border-radius: 50%; color: #e8d9b2;
+    font-family: Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: 2px; font-size: 18px;
+  }
+  .eyebrow { margin: 0 0 6px; color: #cbb277; font-size: 12px; font-weight: 800; letter-spacing: 2.4px; text-transform: uppercase; }
+  .hero h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: 34px; line-height: 1.05; }
+  .hero .sub { margin: 10px 0 0; color: #b3beb8; font-size: 13px; }
+  .hero .sub b { color: #e8d9b2; font-weight: 700; }
+  .cards { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 28px; }
+  .card { border: 1px solid rgba(225,235,229,.18); border-radius: 12px; padding: 16px 14px; background: rgba(17,26,23,.92); }
+  .card span { display: block; color: #b3beb8; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
+  .card strong { display: block; margin-top: 6px; font-family: Georgia, "Times New Roman", serif; font-size: 28px; color: #e8d9b2; }
+  .section-title { display: flex; align-items: baseline; gap: 12px; margin: 30px 0 12px; }
+  .section-title h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: 22px; }
+  .section-title .rule { flex: 1; height: 1px; background: rgba(225,235,229,.18); }
+  .count-pill { border: 1px solid #cbb277; color: #e8d9b2; border-radius: 999px; padding: 2px 11px; font-size: 12px; font-weight: 700; }
+  .panel { border: 1px solid rgba(225,235,229,.18); border-radius: 12px; overflow: hidden; background: rgba(17,26,23,.92); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid rgba(225,235,229,.18); vertical-align: top; }
+  thead th { background: rgba(203,178,119,.10); color: #e8d9b2; text-transform: uppercase; font-size: 11px; letter-spacing: .5px; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:nth-child(even) td { background: rgba(255,255,255,.02); }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .status { font-weight: 700; font-size: 12px; }
+  .status.ok { color: #9fd7bf; }
+  .status.wait { color: #e1c47b; }
+  .muted { color: #b3beb8; }
+  .empty { text-align: center; color: #b3beb8; padding: 22px; }
+  .foot { margin-top: 30px; text-align: center; color: #b3beb8; font-size: 11px; letter-spacing: .4px; }
+  @media print { .toolbar { display: none; } body { padding: 0; } .sheet { max-width: none; } }
+  @media (max-width: 760px) { .cards { grid-template-columns: repeat(2, 1fr); } .hero { flex-direction: column; text-align: center; } }
 </style>
 </head>
 <body>
-  <div class="noprint"><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></div>
-  <h1>Réveillon Breeze Residence 2027 — Relatório</h1>
-  <p class="meta">Gerado em ${generatedAt}</p>
+  <div class="sheet">
+    <div class="toolbar"><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></div>
 
-  <div class="cards">
-    <div class="card"><span>Inscrições</span><strong>${adminRegistrations.length}</strong></div>
-    <div class="card"><span>Apartamentos</span><strong>${apartments}</strong></div>
-    <div class="card"><span>Pessoas</span><strong>${totalPeople}</strong></div>
-    <div class="card"><span>Confirmadas</span><strong>${confirmed.length}</strong></div>
-    <div class="card"><span>Lista de espera</span><strong>${waitlist.length}</strong></div>
-    <div class="card"><span>Itens de comida</span><strong>${foodItems.length}</strong></div>
+    <header class="hero">
+      <div class="mark">BR</div>
+      <div>
+        <p class="eyebrow">Área restrita · Relatório</p>
+        <h1>Réveillon Breeze Residence 2027</h1>
+        <p class="sub">Pessoas e alimentos · gerado em <b>${generatedAt}</b></p>
+      </div>
+    </header>
+
+    <div class="cards">
+      <div class="card"><span>Inscrições</span><strong>${adminRegistrations.length}</strong></div>
+      <div class="card"><span>Apartamentos</span><strong>${apartments}</strong></div>
+      <div class="card"><span>Pessoas</span><strong>${totalPeople}</strong></div>
+      <div class="card"><span>Confirmadas</span><strong>${confirmed.length}</strong></div>
+      <div class="card"><span>Espera</span><strong>${waitlist.length}</strong></div>
+      <div class="card"><span>Itens</span><strong>${foodItems.length}</strong></div>
+    </div>
+
+    <div class="section-title"><h2>Pessoas inscritas</h2><span class="rule"></span><span class="count-pill">${adminRegistrations.length}</span></div>
+    <div class="panel">
+      <table>
+        <thead><tr><th>Titular</th><th>Apto/Torre</th><th>Status</th><th class="num">Pessoas</th><th>Acompanhantes</th></tr></thead>
+        <tbody>${peopleRows}</tbody>
+      </table>
+    </div>
+
+    <div class="section-title"><h2>Comidas e bebidas</h2><span class="rule"></span><span class="count-pill">${foodItems.length}</span></div>
+    <div class="panel">
+      <table>
+        <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th class="num">Pessoas</th></tr></thead>
+        <tbody>${foodRows}</tbody>
+      </table>
+    </div>
+
+    <p class="foot">Réveillon Breeze Residence 2027 · documento interno</p>
   </div>
-
-  <h2>Pessoas inscritas</h2>
-  <table>
-    <thead><tr><th>Titular</th><th>Apto/Torre</th><th>Status</th><th class="num">Pessoas</th><th>Acompanhantes</th></tr></thead>
-    <tbody>${peopleRows}</tbody>
-  </table>
-
-  <h2>Comidas e bebidas</h2>
-  <table>
-    <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th class="num">Pessoas</th></tr></thead>
-    <tbody>${foodRows}</tbody>
-  </table>
 </body>
 </html>`;
 

@@ -248,6 +248,7 @@ async function loadFood() {
     foodItems = data.items || [];
     renderFoodList(data.storageReady);
     renderFoodOwnArea();
+    refreshFoodAvailability();
   } catch (error) {
     toast(error.message);
   }
@@ -270,8 +271,47 @@ async function deleteOwnFood(id) {
   }
 }
 
-$("#food-item-select").innerHTML = window.foodPresetOptionsHtml();
-$("#drink-item-select").innerHTML = window.drinkPresetOptionsHtml();
+const FOOD_ITEM_LIMIT = 2;
+const normalizeItem = value => String(value || "").trim().toLowerCase();
+
+function foodItemCount(name) {
+  const key = normalizeItem(name);
+  if (!key) return 0;
+  return foodItems.filter(row => normalizeItem(row.item) === key).length;
+}
+function foodItemIsFull(name) {
+  return foodItemCount(name) >= FOOD_ITEM_LIMIT;
+}
+
+function refreshSelectAvailability(selectId, buildHtml) {
+  const select = $(selectId);
+  if (!select) return;
+  const previous = select.value;
+  select.innerHTML = buildHtml();
+  [...select.options].forEach(option => {
+    if (!option.value || option.value === "__other__") return;
+    if (foodItemIsFull(option.value)) {
+      option.disabled = true;
+      option.textContent = `${option.textContent} — esgotado (${FOOD_ITEM_LIMIT}/${FOOD_ITEM_LIMIT})`;
+    }
+  });
+  const stillValid = [...select.options].some(option => option.value === previous && !option.disabled);
+  select.value = stillValid ? previous : "";
+  select.dispatchEvent(new Event("change"));
+}
+
+function refreshFoodAvailability() {
+  refreshSelectAvailability("#food-item-select", window.foodPresetOptionsHtml);
+  refreshSelectAvailability("#drink-item-select", window.drinkPresetOptionsHtml);
+}
+
+refreshFoodAvailability();
+
+function warnItemFull() {
+  toast(`Esse item já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
+}
+$("#food-item-select").addEventListener("dd:blocked", warnItemFull);
+$("#drink-item-select").addEventListener("dd:blocked", warnItemFull);
 
 function updateOtherField(selectId, fieldId, inputId) {
   const other = $(selectId).value === "__other__";
@@ -305,6 +345,11 @@ $("#food-form").addEventListener("submit", async event => {
   ].filter(Boolean);
   if (!items.length) {
     toast("Escolha uma comida e/ou uma bebida.");
+    return;
+  }
+  const full = items.find(foodItemIsFull);
+  if (full) {
+    toast(`"${full}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
     return;
   }
   submit.disabled = true;

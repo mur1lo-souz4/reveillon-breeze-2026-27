@@ -270,7 +270,10 @@ select optgroup { background: #0f1613; color: var(--gold-light); font-style: nor
   border-radius: 12px;
   box-shadow: 0 18px 44px rgba(0, 0, 0, .55);
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+.dd-popup::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .dd-group {
   padding: 8px 12px 4px;
   color: var(--gold-light);

@@ -77,7 +77,10 @@
       el.dataset.value = opt.value;
       if (opt.value === "") el.classList.add("dd-option-placeholder");
       if (opt.disabled) el.classList.add("dd-option-disabled");
-      el.addEventListener("click", () => { if (!opt.disabled) choose(opt.value); });
+      el.addEventListener("click", () => {
+        if (opt.disabled) { select.dispatchEvent(new CustomEvent("dd:blocked", { detail: { value: opt.value } })); return; }
+        choose(opt.value);
+      });
       popup.append(el);
       optionEls.push({ value: opt.value, text: opt.text, el, disabled: Boolean(opt.disabled) });
     }
@@ -152,7 +155,10 @@
         case "Enter":
         case " ":
           event.preventDefault();
-          if (optionEls[activeIndex] && !optionEls[activeIndex].disabled) choose(optionEls[activeIndex].value);
+          if (optionEls[activeIndex]) {
+            if (optionEls[activeIndex].disabled) select.dispatchEvent(new CustomEvent("dd:blocked", { detail: { value: optionEls[activeIndex].value } }));
+            else choose(optionEls[activeIndex].value);
+          }
           break;
         case "Escape": event.preventDefault(); close(); break;
         case "Tab": close(); break;

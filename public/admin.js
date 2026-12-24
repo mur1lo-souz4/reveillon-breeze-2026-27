@@ -93,6 +93,7 @@ async function loadAdminData() {
   expenses = expenseData.expenses;
   renderExpenses();
   foodItems = foodData.items;
+  refreshAdminFoodAvailability();
   $("#admin-food-list").innerHTML = foodData.items.length
     ? foodData.items.map(row => `<tr>
         <td>${escapeHtml(row.name)}</td>
@@ -431,8 +432,47 @@ $("#admin-food-name").addEventListener("change", () => {
   }
 });
 
-$("#admin-food-item").innerHTML = window.foodPresetOptionsHtml();
-$("#admin-drink-item").innerHTML = window.drinkPresetOptionsHtml();
+const FOOD_ITEM_LIMIT = 2;
+const normalizeItem = value => String(value || "").trim().toLowerCase();
+
+function foodItemCount(name) {
+  const key = normalizeItem(name);
+  if (!key) return 0;
+  return foodItems.filter(row => normalizeItem(row.item) === key).length;
+}
+function foodItemIsFull(name) {
+  return foodItemCount(name) >= FOOD_ITEM_LIMIT;
+}
+
+function refreshSelectAvailability(selectId, buildHtml) {
+  const select = $(selectId);
+  if (!select) return;
+  const previous = select.value;
+  select.innerHTML = buildHtml();
+  [...select.options].forEach(option => {
+    if (!option.value || option.value === "__other__") return;
+    if (foodItemIsFull(option.value)) {
+      option.disabled = true;
+      option.textContent = `${option.textContent} — esgotado (${FOOD_ITEM_LIMIT}/${FOOD_ITEM_LIMIT})`;
+    }
+  });
+  const stillValid = [...select.options].some(option => option.value === previous && !option.disabled);
+  select.value = stillValid ? previous : "";
+  select.dispatchEvent(new Event("change"));
+}
+
+function refreshAdminFoodAvailability() {
+  refreshSelectAvailability("#admin-food-item", window.foodPresetOptionsHtml);
+  refreshSelectAvailability("#admin-drink-item", window.drinkPresetOptionsHtml);
+}
+
+refreshAdminFoodAvailability();
+
+function warnItemFull() {
+  toast(`Esse item já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
+}
+$("#admin-food-item").addEventListener("dd:blocked", warnItemFull);
+$("#admin-drink-item").addEventListener("dd:blocked", warnItemFull);
 
 function updateAdminOtherField(selectId, fieldId, inputId) {
   const other = $(selectId).value === "__other__";
@@ -475,6 +515,11 @@ $("#admin-food-form").addEventListener("submit", async event => {
   }
   if (!items.length) {
     toast("Escolha uma comida e/ou uma bebida.");
+    return;
+  }
+  const full = items.find(foodItemIsFull);
+  if (full) {
+    toast(`"${full}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
     return;
   }
   submit.disabled = true;

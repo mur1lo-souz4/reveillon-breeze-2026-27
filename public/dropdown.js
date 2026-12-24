@@ -114,9 +114,14 @@
       if (openInstance && openInstance !== instance) openInstance.close();
       openInstance = instance;
       buildPopup();
+      popup.classList.remove("dd-up");
       popup.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
       wrapper.classList.add("dd-open");
+      // Abre para cima quando nao ha espaco suficiente abaixo (evita barra na pagina).
+      const rect = trigger.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      if (spaceBelow < popup.offsetHeight + 12 && rect.top > spaceBelow) popup.classList.add("dd-up");
       const selected = optionEls.findIndex(option => option.value === select.value);
       setActive(selected >= 0 ? selected : 0);
       document.addEventListener("click", onDocClick, true);

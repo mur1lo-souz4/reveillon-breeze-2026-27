@@ -115,18 +115,24 @@
         <div id="food-form-wrap" hidden>
           <p class="form-note" id="food-identity"></p>
           <form id="food-form" class="form-grid">
-            <label class="field">Comida
-              <select id="food-item-select" name="food"></select>
-            </label>
-            <label class="field" id="food-item-other-field" hidden>Especifique a comida
-              <input id="food-item-other" maxlength="200" placeholder="Digite a comida">
-            </label>
-            <label class="field">Bebida
-              <select id="drink-item-select" name="drink"></select>
-            </label>
-            <label class="field" id="drink-item-other-field" hidden>Especifique a bebida
-              <input id="drink-item-other" maxlength="200" placeholder="Digite a bebida">
-            </label>
+            <div class="food-choice-row field-wide">
+              <div class="food-choice">
+                <label class="field">Comida
+                  <select id="food-item-select" name="food"></select>
+                </label>
+                <label class="field" id="food-item-other-field" hidden>Especifique a comida
+                  <input id="food-item-other" maxlength="200" placeholder="Digite a comida">
+                </label>
+              </div>
+              <div class="food-choice">
+                <label class="field">Bebida
+                  <select id="drink-item-select" name="drink"></select>
+                </label>
+                <label class="field" id="drink-item-other-field" hidden>Especifique a bebida
+                  <input id="drink-item-other" maxlength="200" placeholder="Digite a bebida">
+                </label>
+              </div>
+            </div>
             <p class="form-note field-wide">Escolha uma comida, uma bebida, ou as duas. Seu nome e apartamento são usados automaticamente a partir da sua inscrição.</p>
             <button id="food-submit" class="button primary field-wide" type="submit">Adicionar à lista</button>
           </form>

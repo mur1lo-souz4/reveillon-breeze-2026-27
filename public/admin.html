@@ -87,18 +87,24 @@
                 <option value="">Selecione um apartamento...</option>
               </select>
             </label>
-            <label class="field">Comida
-              <select name="food" id="admin-food-item"></select>
-            </label>
-            <label class="field" id="admin-food-item-other-field" hidden>Especifique a comida
-              <input id="admin-food-item-other" type="text" maxlength="200" placeholder="Digite a comida">
-            </label>
-            <label class="field">Bebida
-              <select name="drink" id="admin-drink-item"></select>
-            </label>
-            <label class="field" id="admin-drink-item-other-field" hidden>Especifique a bebida
-              <input id="admin-drink-item-other" type="text" maxlength="200" placeholder="Digite a bebida">
-            </label>
+            <div class="food-choice-row field-wide">
+              <div class="food-choice">
+                <label class="field">Comida
+                  <select name="food" id="admin-food-item"></select>
+                </label>
+                <label class="field" id="admin-food-item-other-field" hidden>Especifique a comida
+                  <input id="admin-food-item-other" type="text" maxlength="200" placeholder="Digite a comida">
+                </label>
+              </div>
+              <div class="food-choice">
+                <label class="field">Bebida
+                  <select name="drink" id="admin-drink-item"></select>
+                </label>
+                <label class="field" id="admin-drink-item-other-field" hidden>Especifique a bebida
+                  <input id="admin-drink-item-other" type="text" maxlength="200" placeholder="Digite a bebida">
+                </label>
+              </div>
+            </div>
             <label class="field">Pessoas
               <input name="people" type="number" min="1" max="80" step="1" required value="1" inputmode="numeric">
             </label>

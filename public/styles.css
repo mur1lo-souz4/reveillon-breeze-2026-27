@@ -160,8 +160,11 @@ button { cursor: pointer; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .form-grid[hidden] { display: none; }
 .field { display: flex; flex-direction: column; gap: 7px; color: var(--ink); font-size: 13px; font-weight: 800; }
+.field[hidden] { display: none; }
 .field-wide { grid-column: 1 / -1; }
 .field-actions { justify-content: flex-end; }
+.food-choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.food-choice { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .field input, .field textarea {
   width: 100%;
   min-height: 46px;
@@ -274,6 +277,7 @@ select optgroup { background: #0f1613; color: var(--gold-light); font-style: nor
   -ms-overflow-style: none;
 }
 .dd-popup::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.dd-popup.dd-up { top: auto; bottom: calc(100% + 6px); }
 .dd-group {
   padding: 8px 12px 4px;
   color: var(--gold-light);

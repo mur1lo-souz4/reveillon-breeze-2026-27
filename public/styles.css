@@ -162,7 +162,7 @@ button { cursor: pointer; }
 .field { display: flex; flex-direction: column; gap: 7px; color: var(--ink); font-size: 13px; font-weight: 800; }
 .field-wide { grid-column: 1 / -1; }
 .field-actions { justify-content: flex-end; }
-.field input, .field textarea, .field select {
+.field input, .field textarea {
   width: 100%;
   min-height: 46px;
   border: 1px solid var(--line);
@@ -173,7 +173,34 @@ button { cursor: pointer; }
   outline: none;
 }
 .field textarea { resize: vertical; }
-.field input:focus, .field textarea:focus, .field select:focus { border-color: var(--green-700); box-shadow: 0 0 0 3px rgba(144,190,170,.18); }
+.field input:focus, .field textarea:focus { border-color: var(--green-700); box-shadow: 0 0 0 3px rgba(144,190,170,.18); }
+
+/* Padrão único para todos os selects */
+select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px 42px 10px 14px;
+  background-color: rgba(9, 15, 13, .72);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23cbb277' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+select:hover { border-color: var(--gold); }
+select:focus { border-color: var(--green-700); box-shadow: 0 0 0 3px rgba(144,190,170,.18); }
+select:disabled { opacity: .55; cursor: not-allowed; }
+select option { background: #0f1613; color: var(--ink); }
+select optgroup { background: #0f1613; color: var(--gold-light); font-style: normal; font-weight: 700; }
 .form-note { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 .button {
   min-height: 46px;
@@ -279,7 +306,7 @@ button { cursor: pointer; }
 .admin-move-section { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
 .admin-move-section h3 { margin: 0 0 4px; font-family: Georgia, "Times New Roman", serif; font-size: 18px; }
 .admin-move-controls { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 10px; }
-.admin-move-controls select { min-height: 46px; border: 1px solid #cbd7d3; border-radius: 7px; padding: 8px 10px; background: var(--white); color: var(--ink); min-width: 0; }
+.admin-move-controls select { min-width: 0; }
 .admin-move-controls .button { min-height: 46px; }
 @media (max-width: 720px) {
   .admin-move-controls { grid-template-columns: 1fr; }

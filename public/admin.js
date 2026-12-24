@@ -428,11 +428,28 @@ $("#admin-food-name").addEventListener("change", () => {
   if (apartment) $("#admin-food-apartment").value = apartment;
 });
 
+$("#admin-food-item").innerHTML = window.foodPresetOptionsHtml();
+
+function updateAdminFoodOtherField() {
+  const other = $("#admin-food-item").value === "__other__";
+  $("#admin-food-item-other-field").hidden = !other;
+  $("#admin-food-item-other").required = other;
+  if (!other) $("#admin-food-item-other").value = "";
+}
+
+$("#admin-food-item").addEventListener("change", updateAdminFoodOtherField);
+
 $("#admin-food-form").addEventListener("submit", async event => {
   event.preventDefault();
   const formElement = event.currentTarget;
   const form = new FormData(formElement);
   const submit = $("#admin-food-submit");
+  const selected = $("#admin-food-item").value;
+  const item = (selected === "__other__" ? $("#admin-food-item-other").value : selected).trim();
+  if (!item) {
+    toast('Escolha um item da lista ou especifique em "Outro".');
+    return;
+  }
   submit.disabled = true;
   try {
     await adminApi("/api/admin/food", {
@@ -440,12 +457,13 @@ $("#admin-food-form").addEventListener("submit", async event => {
       body: JSON.stringify({
         name: form.get("name"),
         apartment: form.get("apartment"),
-        item: form.get("item"),
+        item,
         people: Number(form.get("people")),
       }),
     });
     formElement.reset();
     formElement.elements.people.value = "1";
+    updateAdminFoodOtherField();
     toast("Item adicionado.");
     await loadAdminData();
   } catch (error) {

@@ -270,19 +270,36 @@ async function deleteOwnFood(id) {
   }
 }
 
+$("#food-item-select").innerHTML = window.foodPresetOptionsHtml();
+
+function updateFoodOtherField() {
+  const other = $("#food-item-select").value === "__other__";
+  $("#food-item-other-field").hidden = !other;
+  $("#food-item-other").required = other;
+  if (!other) $("#food-item-other").value = "";
+}
+
+$("#food-item-select").addEventListener("change", updateFoodOtherField);
+
 $("#food-form").addEventListener("submit", async event => {
   event.preventDefault();
   const formElement = event.currentTarget;
-  const form = new FormData(formElement);
   const submit = $("#food-submit");
+  const selected = $("#food-item-select").value;
+  const item = (selected === "__other__" ? $("#food-item-other").value : selected).trim();
+  if (!item) {
+    toast("Escolha um item da lista ou especifique em \"Outro\".");
+    return;
+  }
   submit.disabled = true;
   try {
     await api("/api/food", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item: form.get("item") }),
+      body: JSON.stringify({ item }),
     });
     formElement.reset();
+    updateFoodOtherField();
     toast("Item adicionado à lista!");
     await loadFood();
   } catch (error) {

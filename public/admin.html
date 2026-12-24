@@ -88,7 +88,10 @@
               </select>
             </label>
             <label class="field">Comida/Bebida
-              <input name="item" type="text" maxlength="200" required placeholder="O que vai levar">
+              <select name="item" id="admin-food-item" required></select>
+            </label>
+            <label class="field field-wide" id="admin-food-item-other-field" hidden>Especifique o item
+              <input id="admin-food-item-other" type="text" maxlength="200" placeholder="Digite a comida ou bebida">
             </label>
             <label class="field">Pessoas
               <input name="people" type="number" min="1" max="80" step="1" required value="1" inputmode="numeric">
@@ -198,6 +201,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/dialog.js"></script>
+  <script src="/presets.js"></script>
   <script src="/admin.js"></script>
 </body>
 </html>

@@ -116,7 +116,10 @@
           <p class="form-note" id="food-identity"></p>
           <form id="food-form" class="form-grid">
             <label class="field field-wide">O que você vai levar?
-              <input name="item" required maxlength="200" placeholder="Ex.: Refrigerante, salada, sobremesa...">
+              <select id="food-item-select" name="item" required></select>
+            </label>
+            <label class="field field-wide" id="food-item-other-field" hidden>Especifique o item
+              <input id="food-item-other" maxlength="200" placeholder="Digite a comida ou bebida">
             </label>
             <p class="form-note field-wide">Seu nome e apartamento são usados automaticamente a partir da sua inscrição — não precisa digitar.</p>
             <button id="food-submit" class="button primary field-wide" type="submit">Adicionar à lista</button>
@@ -157,6 +160,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/dialog.js"></script>
+  <script src="/presets.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

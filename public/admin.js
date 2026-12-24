@@ -428,8 +428,8 @@ function populateFoodFormOptions() {
       people.push({ name: clean, apartment });
       if (!foodPersonApartments.has(clean)) foodPersonApartments.set(clean, apartment);
     };
+    // Apenas o titular (quem fez o cadastro), sem os acompanhantes.
     addPerson(registration.name);
-    (registration.companions || []).forEach(addPerson);
   });
 
   people.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));

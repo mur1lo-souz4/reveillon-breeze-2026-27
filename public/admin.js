@@ -100,14 +100,15 @@ async function loadAdminData() {
     ? foodGroups.map(group => `<tr>
         <td>${escapeHtml(group.name)}</td>
         <td>${escapeHtml(group.apartment)}</td>
-        <td>${escapeHtml(group.items.join(", "))}</td>
+        <td><div class="food-tags">${group.items.map((item, index) =>
+          `<span class="food-tag">${escapeHtml(item)}<button class="food-tag-remove" type="button" data-admin-food-delete="${group.ids[index]}" aria-label="Remover ${escapeAttr(item)}">&times;</button></span>`
+        ).join("")}</div></td>
         <td>${group.people}</td>
-        <td><button class="icon-button" type="button" data-admin-food-delete="${group.ids.join(",")}">Excluir</button></td>
       </tr>`).join("")
-    : '<tr><td colspan="5" class="empty">Nenhum item cadastrado.</td></tr>';
+    : '<tr><td colspan="4" class="empty">Nenhum item cadastrado.</td></tr>';
   $$("[data-admin-cancel]").forEach(button => button.addEventListener("click", () => cancelRegistration(Number(button.dataset.adminCancel))));
   $$("[data-admin-edit]").forEach(button => button.addEventListener("click", () => openEditDialog(Number(button.dataset.adminEdit))));
-  $$("[data-admin-food-delete]").forEach(button => button.addEventListener("click", () => deleteFoodGroup(button.dataset.adminFoodDelete)));
+  $$("[data-admin-food-delete]").forEach(button => button.addEventListener("click", () => deleteFoodItem(Number(button.dataset.adminFoodDelete))));
 }
 
 async function initialize() {
@@ -186,22 +187,17 @@ function groupFoodByPerson(items) {
   return [...groups.values()];
 }
 
-async function deleteFoodGroup(idList) {
-  const ids = String(idList || "").split(",").map(Number).filter(Boolean);
-  if (!ids.length) return;
+async function deleteFoodItem(id) {
+  if (!id) return;
   if (!await siteConfirm({
-    title: ids.length > 1 ? "Excluir itens?" : "Excluir item?",
-    message: ids.length > 1
-      ? "Todos os itens de comida e bebida desta pessoa serão removidos."
-      : "Este item de comida ou bebida será removido.",
+    title: "Excluir item?",
+    message: "Este item de comida ou bebida será removido.",
     confirmLabel: "Excluir",
     danger: true,
   })) return;
   try {
-    for (const id of ids) {
-      await adminApi(`/api/admin/food/${id}`, { method: "DELETE" });
-    }
-    toast(ids.length > 1 ? "Itens excluídos." : "Item excluído.");
+    await adminApi(`/api/admin/food/${id}`, { method: "DELETE" });
+    toast("Item excluído.");
     await loadAdminData();
   } catch (error) {
     toast(error.message);

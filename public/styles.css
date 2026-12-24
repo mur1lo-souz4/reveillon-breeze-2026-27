@@ -413,6 +413,10 @@ select optgroup { background: #0f1613; color: var(--gold-light); font-style: nor
   .admin-move-controls { grid-template-columns: 1fr; }
 }
 
+.food-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.food-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: rgba(203, 178, 119, .08); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.food-tag-remove { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: rgba(225, 235, 229, .10); color: var(--ink); font-size: 15px; line-height: 1; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.food-tag-remove:hover { background: #7a2e28; color: #fff; }
 .food-entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .food-entry:last-child { border-bottom: 0; }
 .food-entry-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

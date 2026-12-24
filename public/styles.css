@@ -181,25 +181,34 @@ select {
   -moz-appearance: none;
   appearance: none;
   width: 100%;
-  min-height: 46px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 48px;
   border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 10px 42px 10px 14px;
+  border-radius: 10px;
+  padding: 10px 44px 10px 16px;
   background-color: rgba(9, 15, 13, .72);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23cbb277' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 14px center;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23cbb277' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(0, 0, 0, .10));
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 16px center, center;
+  background-size: 14px, cover;
   color: var(--ink);
   font: inherit;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   outline: none;
-  transition: border-color .15s ease, box-shadow .15s ease;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
 }
-select:hover { border-color: var(--gold); }
-select:focus { border-color: var(--green-700); box-shadow: 0 0 0 3px rgba(144,190,170,.18); }
+select:hover { border-color: var(--gold); background-color: rgba(14, 22, 19, .85); }
+select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(203, 178, 119, .22); }
 select:disabled { opacity: .55; cursor: not-allowed; }
-select option { background: #0f1613; color: var(--ink); }
+select option { background: #0f1613; color: var(--ink); padding: 8px; }
 select optgroup { background: #0f1613; color: var(--gold-light); font-style: normal; font-weight: 700; }
 .form-note { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 .button {
@@ -285,7 +294,7 @@ select optgroup { background: #0f1613; color: var(--gold-light); font-style: nor
 .admin-companions { margin: 8px 0 0; padding-left: 20px; }
 .admin-companions li + li { margin-top: 4px; }
 
-.admin-tabs { margin: 24px 0 12px; border-bottom: 1px solid var(--line); gap: 2px; }
+.admin-tabs { margin: 24px 0 12px; border-bottom: 1px solid var(--line); gap: 2px; flex-wrap: wrap; }
 .admin-tab-panel { display: none; }
 .admin-tab-panel.active { display: block; }
 .rateio-totals { margin-top: 18px; }
@@ -393,8 +402,11 @@ tr:last-child td { border-bottom: 0; }
   .section-grid.single-first .table-card, .section-grid.single-first .card:first-child { grid-column: auto; }
   .capacity-card { min-height: 72px; }
   .card { padding: 18px 14px; }
-  .form-grid { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
   .field-wide { grid-column: auto; }
+  .panel-heading { flex-wrap: wrap; gap: 10px; }
+  .admin-heading-actions { flex-wrap: wrap; }
+  .admin-heading-actions .button { flex: 1 1 auto; }
   .edit-dialog-form { padding: 20px 16px; }
   .edit-dialog-actions { flex-direction: column-reverse; }
   .edit-dialog-actions .button { width: 100%; }

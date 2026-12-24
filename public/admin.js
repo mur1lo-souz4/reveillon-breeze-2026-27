@@ -540,7 +540,7 @@ function generateReport() {
   .hero h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: 34px; line-height: 1.05; }
   .hero .sub { margin: 10px 0 0; color: #b3beb8; font-size: 13px; }
   .hero .sub b { color: #e8d9b2; font-weight: 700; }
-  .cards { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 28px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 28px; }
   .card { border: 1px solid rgba(225,235,229,.18); border-radius: 12px; padding: 16px 14px; background: rgba(17,26,23,.92); }
   .card span { display: block; color: #b3beb8; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
   .card strong { display: block; margin-top: 6px; font-family: Georgia, "Times New Roman", serif; font-size: 28px; color: #e8d9b2; }
@@ -549,8 +549,9 @@ function generateReport() {
   .section-title .rule { flex: 1; height: 1px; background: rgba(225,235,229,.18); }
   .count-pill { border: 1px solid #cbb277; color: #e8d9b2; border-radius: 999px; padding: 2px 11px; font-size: 12px; font-weight: 700; }
   .panel { border: 1px solid rgba(225,235,229,.18); border-radius: 12px; overflow: hidden; background: rgba(17,26,23,.92); }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid rgba(225,235,229,.18); vertical-align: top; }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 520px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid rgba(225,235,229,.18); vertical-align: top; overflow-wrap: anywhere; }
   thead th { background: rgba(203,178,119,.10); color: #e8d9b2; text-transform: uppercase; font-size: 11px; letter-spacing: .5px; }
   tbody tr:last-child td { border-bottom: 0; }
   tbody tr:nth-child(even) td { background: rgba(255,255,255,.02); }
@@ -562,7 +563,11 @@ function generateReport() {
   .empty { text-align: center; color: #b3beb8; padding: 22px; }
   .foot { margin-top: 30px; text-align: center; color: #b3beb8; font-size: 11px; letter-spacing: .4px; }
   @media print { .toolbar { display: none; } body { padding: 0; } .sheet { max-width: none; } }
-  @media (max-width: 760px) { .cards { grid-template-columns: repeat(2, 1fr); } .hero { flex-direction: column; text-align: center; } }
+  @media (max-width: 760px) {
+    body { padding: 20px 14px 40px; }
+    .hero { flex-direction: column; text-align: center; padding: 24px 18px; }
+    .hero h1 { font-size: 26px; }
+  }
 </style>
 </head>
 <body>
@@ -588,20 +593,20 @@ function generateReport() {
     </div>
 
     <div class="section-title"><h2>Pessoas inscritas</h2><span class="rule"></span><span class="count-pill">${adminRegistrations.length}</span></div>
-    <div class="panel">
+    <div class="panel"><div class="table-scroll">
       <table>
         <thead><tr><th>Titular</th><th>Apto/Torre</th><th>Status</th><th class="num">Pessoas</th><th>Acompanhantes</th></tr></thead>
         <tbody>${peopleRows}</tbody>
       </table>
-    </div>
+    </div></div>
 
     <div class="section-title"><h2>Comidas e bebidas</h2><span class="rule"></span><span class="count-pill">${foodItems.length}</span></div>
-    <div class="panel">
+    <div class="panel"><div class="table-scroll">
       <table>
         <thead><tr><th>Nome</th><th>Apto/Torre</th><th>Comida/Bebida</th><th class="num">Pessoas</th></tr></thead>
         <tbody>${foodRows}</tbody>
       </table>
-    </div>
+    </div></div>
 
     <p class="foot">Réveillon Breeze Residence 2027 · documento interno</p>
   </div>

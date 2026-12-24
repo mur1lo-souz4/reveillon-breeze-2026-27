@@ -271,36 +271,57 @@ async function deleteOwnFood(id) {
 }
 
 $("#food-item-select").innerHTML = window.foodPresetOptionsHtml();
+$("#drink-item-select").innerHTML = window.drinkPresetOptionsHtml();
 
+function updateOtherField(selectId, fieldId, inputId) {
+  const other = $(selectId).value === "__other__";
+  $(fieldId).hidden = !other;
+  $(inputId).required = other;
+  if (!other) $(inputId).value = "";
+}
 function updateFoodOtherField() {
-  const other = $("#food-item-select").value === "__other__";
-  $("#food-item-other-field").hidden = !other;
-  $("#food-item-other").required = other;
-  if (!other) $("#food-item-other").value = "";
+  updateOtherField("#food-item-select", "#food-item-other-field", "#food-item-other");
+}
+function updateDrinkOtherField() {
+  updateOtherField("#drink-item-select", "#drink-item-other-field", "#drink-item-other");
+}
+
+function resolveItem(selectId, otherInputId) {
+  const selected = $(selectId).value;
+  if (!selected) return "";
+  return (selected === "__other__" ? $(otherInputId).value : selected).trim();
 }
 
 $("#food-item-select").addEventListener("change", updateFoodOtherField);
+$("#drink-item-select").addEventListener("change", updateDrinkOtherField);
 
 $("#food-form").addEventListener("submit", async event => {
   event.preventDefault();
   const formElement = event.currentTarget;
   const submit = $("#food-submit");
-  const selected = $("#food-item-select").value;
-  const item = (selected === "__other__" ? $("#food-item-other").value : selected).trim();
-  if (!item) {
-    toast("Escolha um item da lista ou especifique em \"Outro\".");
+  const items = [
+    resolveItem("#food-item-select", "#food-item-other"),
+    resolveItem("#drink-item-select", "#drink-item-other"),
+  ].filter(Boolean);
+  if (!items.length) {
+    toast("Escolha uma comida e/ou uma bebida.");
     return;
   }
   submit.disabled = true;
   try {
-    await api("/api/food", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item }),
-    });
+    for (const item of items) {
+      await api("/api/food", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item }),
+      });
+    }
     formElement.reset();
+    $("#food-item-select").dispatchEvent(new Event("change"));
+    $("#drink-item-select").dispatchEvent(new Event("change"));
     updateFoodOtherField();
-    toast("Item adicionado à lista!");
+    updateDrinkOtherField();
+    toast(items.length > 1 ? "Itens adicionados à lista!" : "Item adicionado à lista!");
     await loadFood();
   } catch (error) {
     toast(error.message);

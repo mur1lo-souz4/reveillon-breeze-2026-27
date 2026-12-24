@@ -425,46 +425,80 @@ function populateFoodFormOptions() {
 
 $("#admin-food-name").addEventListener("change", () => {
   const apartment = foodPersonApartments.get($("#admin-food-name").value);
-  if (apartment) $("#admin-food-apartment").value = apartment;
+  if (apartment) {
+    $("#admin-food-apartment").value = apartment;
+    $("#admin-food-apartment").dispatchEvent(new Event("change"));
+  }
 });
 
 $("#admin-food-item").innerHTML = window.foodPresetOptionsHtml();
+$("#admin-drink-item").innerHTML = window.drinkPresetOptionsHtml();
 
+function updateAdminOtherField(selectId, fieldId, inputId) {
+  const other = $(selectId).value === "__other__";
+  $(fieldId).hidden = !other;
+  $(inputId).required = other;
+  if (!other) $(inputId).value = "";
+}
 function updateAdminFoodOtherField() {
-  const other = $("#admin-food-item").value === "__other__";
-  $("#admin-food-item-other-field").hidden = !other;
-  $("#admin-food-item-other").required = other;
-  if (!other) $("#admin-food-item-other").value = "";
+  updateAdminOtherField("#admin-food-item", "#admin-food-item-other-field", "#admin-food-item-other");
+}
+function updateAdminDrinkOtherField() {
+  updateAdminOtherField("#admin-drink-item", "#admin-drink-item-other-field", "#admin-drink-item-other");
+}
+
+function resolveAdminItem(selectId, otherInputId) {
+  const selected = $(selectId).value;
+  if (!selected) return "";
+  return (selected === "__other__" ? $(otherInputId).value : selected).trim();
 }
 
 $("#admin-food-item").addEventListener("change", updateAdminFoodOtherField);
+$("#admin-drink-item").addEventListener("change", updateAdminDrinkOtherField);
 
 $("#admin-food-form").addEventListener("submit", async event => {
   event.preventDefault();
   const formElement = event.currentTarget;
   const form = new FormData(formElement);
   const submit = $("#admin-food-submit");
-  const selected = $("#admin-food-item").value;
-  const item = (selected === "__other__" ? $("#admin-food-item-other").value : selected).trim();
-  if (!item) {
-    toast('Escolha um item da lista ou especifique em "Outro".');
+  const items = [
+    resolveAdminItem("#admin-food-item", "#admin-food-item-other"),
+    resolveAdminItem("#admin-drink-item", "#admin-drink-item-other"),
+  ].filter(Boolean);
+  if (!String(form.get("name") || "").trim()) {
+    toast("Selecione o nome do inscrito.");
+    return;
+  }
+  if (!String(form.get("apartment") || "").trim()) {
+    toast("Selecione o apartamento.");
+    return;
+  }
+  if (!items.length) {
+    toast("Escolha uma comida e/ou uma bebida.");
     return;
   }
   submit.disabled = true;
   try {
-    await adminApi("/api/admin/food", {
-      method: "POST",
-      body: JSON.stringify({
-        name: form.get("name"),
-        apartment: form.get("apartment"),
-        item,
-        people: Number(form.get("people")),
-      }),
-    });
+    for (const item of items) {
+      await adminApi("/api/admin/food", {
+        method: "POST",
+        body: JSON.stringify({
+          name: form.get("name"),
+          apartment: form.get("apartment"),
+          item,
+          people: Number(form.get("people")),
+        }),
+      });
+    }
     formElement.reset();
     formElement.elements.people.value = "1";
+    $("#admin-food-item").dispatchEvent(new Event("change"));
+    $("#admin-drink-item").dispatchEvent(new Event("change"));
+    $("#admin-food-name").dispatchEvent(new Event("change"));
+    $("#admin-food-apartment").dispatchEvent(new Event("change"));
     updateAdminFoodOtherField();
-    toast("Item adicionado.");
+    updateAdminDrinkOtherField();
+    toast(items.length > 1 ? "Itens adicionados." : "Item adicionado.");
     await loadAdminData();
   } catch (error) {
     toast(error.message);

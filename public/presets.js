@@ -1,4 +1,4 @@
-// Itens de comida pré-definidos, usados no site público e na administração.
+// Itens pré-definidos de comida e bebida, usados no site público e na administração.
 window.FOOD_PRESETS = {
   "Pratos": [
     "Lasanha",
@@ -16,19 +16,38 @@ window.FOOD_PRESETS = {
   ],
 };
 
-window.foodPresetOptionsHtml = function foodPresetOptionsHtml() {
+window.DRINK_PRESETS = {
+  "Bebidas": [
+    "Refrigerante",
+    "Cerveja",
+    "Suco",
+    "Espumante / Champagne",
+    "Vinho",
+    "Drinks / Caipirinha",
+  ],
+};
+
+function presetOptionsHtml(presets, placeholder) {
   const esc = value => {
     const element = document.createElement("div");
     element.textContent = String(value);
     return element.innerHTML;
   };
   const attr = value => esc(value).replace(/"/g, "&quot;");
-  let html = '<option value="">Selecione um item...</option>';
-  for (const [group, items] of Object.entries(window.FOOD_PRESETS)) {
+  let html = `<option value="">${esc(placeholder)}</option>`;
+  for (const [group, items] of Object.entries(presets)) {
     html += `<optgroup label="${attr(group)}">`
       + items.map(item => `<option value="${attr(item)}">${esc(item)}</option>`).join("")
       + "</optgroup>";
   }
   html += '<option value="__other__">Outro (especificar)...</option>';
   return html;
+}
+
+window.foodPresetOptionsHtml = function foodPresetOptionsHtml() {
+  return presetOptionsHtml(window.FOOD_PRESETS, "Selecione uma comida...");
+};
+
+window.drinkPresetOptionsHtml = function drinkPresetOptionsHtml() {
+  return presetOptionsHtml(window.DRINK_PRESETS, "Selecione uma bebida...");
 };

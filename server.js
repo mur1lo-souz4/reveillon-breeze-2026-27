@@ -536,6 +536,23 @@ async function moveCompanion(sourceId, companionIndex, targetId) {
   return { moved: true, movedName, promoted };
 }
 
+async function createFoodForDevice(body, deviceIdHash) {
+  const registration = await one(
+    "SELECT name, apartment, counted FROM registrations WHERE device_id_hash = ? AND status != 'cancelled' ORDER BY created_at DESC, id DESC LIMIT 1",
+    [deviceIdHash],
+  );
+  if (!registration) throw { status: 400, message: "Faca sua inscricao antes de adicionar comidas e bebidas." };
+  const item = cleanText(body.item, 200);
+  if (!item) throw { status: 400, message: "Informe a comida ou bebida." };
+  const timestamp = nowIso();
+  const result = await run(
+    "INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, device_id_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    [registration.name, registration.apartment, item, registration.counted, "", timestamp, timestamp, deviceIdHash],
+  );
+  broadcast("food", { changed: true });
+  return { id: Number(result.lastInsertRowid), name: registration.name, apartment: registration.apartment };
+}
+
 async function createFood(body, deviceIdHash) {
   const name = cleanText(body.name, 100);
   const apartment = cleanText(body.apartment, 60);
@@ -865,7 +882,7 @@ async function handleApi(req, res, url) {
   }
   if (url.pathname === "/api/food" && method === "POST") {
     try {
-      return sendJson(res, 201, await createFood(await readJson(req), requestDeviceHash(req)));
+      return sendJson(res, 201, await createFoodForDevice(await readJson(req), requestDeviceHash(req)));
     } catch (error) {
       if (error.status) return sendJson(res, error.status, { error: error.message });
       throw error;

@@ -17,6 +17,7 @@
     <nav class="nav" role="tablist" aria-label="Navegação principal">
       <button class="nav-button active" id="tab-inscricoes" role="tab" aria-selected="true" aria-controls="inscricoes" data-tab="inscricoes" type="button">Fazer inscrição</button>
       <button class="nav-button" id="tab-participantes" role="tab" aria-selected="false" aria-controls="participantes" data-tab="participantes" type="button">Participantes</button>
+      <button class="nav-button" id="tab-comidas" role="tab" aria-selected="false" aria-controls="comidas" data-tab="comidas" type="button">Comidas e bebidas</button>
     </nav>
     <a class="nav-button admin-link" href="/admin">Admin</a>
   </header>
@@ -101,6 +102,35 @@
         </article>
       </div>
       <p class="form-note privacy-note">Clique em uma participação para ver os nomes dos acompanhantes.</p>
+    </section>
+
+    <section id="comidas" class="tab-panel" role="tabpanel" aria-labelledby="tab-comidas">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Confraternização</p>
+          <h2>Comidas e bebidas</h2>
+        </div>
+      </div>
+      <article class="card registration-card">
+        <div id="food-form-wrap" hidden>
+          <p class="form-note" id="food-identity"></p>
+          <form id="food-form" class="form-grid">
+            <label class="field field-wide">O que você vai levar?
+              <input name="item" required maxlength="200" placeholder="Ex.: Refrigerante, salada, sobremesa...">
+            </label>
+            <p class="form-note field-wide">Seu nome e apartamento são usados automaticamente a partir da sua inscrição — não precisa digitar.</p>
+            <button id="food-submit" class="button primary field-wide" type="submit">Adicionar à lista</button>
+          </form>
+        </div>
+        <p id="food-no-registration" class="form-note" hidden>Faça sua inscrição para adicionar comidas e bebidas. <button class="text-button" data-tab="inscricoes" type="button">Ir para inscrição</button></p>
+      </article>
+      <article class="card">
+        <div class="card-heading">
+          <h3>O que já vai ter na festa</h3>
+          <span id="food-total" class="count">0</span>
+        </div>
+        <div id="food-list" class="people-list"></div>
+      </article>
     </section>
 
   </main>

@@ -1,7 +1,8 @@
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 
-const state = { registrationOpen: false, ownRegistration: null };
+const state = { registrationOpen: false, ownRegistration: null, storageReady: false };
+let foodItems = [];
 
 function getDeviceId() {
   let id = localStorage.getItem("breeze-device-id");
@@ -170,6 +171,7 @@ async function loadStatus() {
   try {
     const data = await api("/api/status");
     state.registrationOpen = data.registrationOpen && data.storageReady;
+    state.storageReady = data.storageReady;
     const ownRegistration = [...data.confirmed, ...data.waitlist].find(row => row.canManage);
     state.ownRegistration = ownRegistration || null;
     const hasOwnRegistration = Boolean(ownRegistration);
@@ -207,11 +209,88 @@ async function loadStatus() {
       ? data.waitlist.map((row, index) => participantEntry(row, `${index + 1}.`)).join("")
       : '<p class="empty">A lista de espera esta vazia.</p>';
 
-    $$(".cancel-button").forEach(button => button.addEventListener("click", () => cancelRegistration(Number(button.dataset.cancel))));
+    $$("#confirmed-list .cancel-button, #waitlist-list .cancel-button").forEach(button => button.addEventListener("click", () => cancelRegistration(Number(button.dataset.cancel))));
+    renderFoodOwnArea();
   } catch (error) {
     toast(error.message);
   }
 }
+
+function renderFoodOwnArea() {
+  const registration = state.ownRegistration;
+  const canAdd = Boolean(registration) && state.storageReady;
+  $("#food-form-wrap").hidden = !canAdd;
+  $("#food-no-registration").hidden = canAdd;
+  if (canAdd) {
+    $("#food-identity").innerHTML = `Em nome de <strong>${escapeHtml(registration.name)}</strong> · ${escapeHtml(registration.apartment)}`;
+  }
+}
+
+function renderFoodList(storageReady) {
+  $("#food-total").textContent = storageReady ? foodItems.length : "—";
+  $("#food-list").innerHTML = !storageReady
+    ? '<p class="empty">Lista indisponível até configurar o banco persistente.</p>'
+    : foodItems.length
+      ? foodItems.map(row => `<div class="food-entry">
+          <div class="food-entry-main">
+            <strong>${escapeHtml(row.item)}</strong>
+            <span class="food-meta">${escapeHtml(row.name)} · ${escapeHtml(row.apartment)}</span>
+          </div>
+          ${row.canManage ? `<button class="cancel-button" type="button" data-food-delete="${row.id}">Remover</button>` : ""}
+        </div>`).join("")
+      : '<p class="empty">Nenhuma comida ou bebida cadastrada ainda.</p>';
+  $$("[data-food-delete]").forEach(button => button.addEventListener("click", () => deleteOwnFood(Number(button.dataset.foodDelete))));
+}
+
+async function loadFood() {
+  try {
+    const data = await api("/api/food");
+    foodItems = data.items || [];
+    renderFoodList(data.storageReady);
+    renderFoodOwnArea();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+async function deleteOwnFood(id) {
+  if (!await siteConfirm({
+    title: "Remover item?",
+    message: "Este item será removido da lista de comidas e bebidas.",
+    confirmLabel: "Remover",
+    cancelLabel: "Voltar",
+    danger: true,
+  })) return;
+  try {
+    await api(`/api/food/${id}`, { method: "DELETE", headers: { "Content-Type": "application/json" } });
+    toast("Item removido.");
+    await loadFood();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+$("#food-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const formElement = event.currentTarget;
+  const form = new FormData(formElement);
+  const submit = $("#food-submit");
+  submit.disabled = true;
+  try {
+    await api("/api/food", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item: form.get("item") }),
+    });
+    formElement.reset();
+    toast("Item adicionado à lista!");
+    await loadFood();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 $("#edit-registration").addEventListener("click", event => openRegistrationEditor(event.currentTarget));
 $("#cancel-own-registration").addEventListener("click", () => {
@@ -295,8 +374,10 @@ async function cancelRegistration(id) {
 }
 
 const initialTab = location.hash.slice(1);
-activateTab(initialTab === "participantes" ? "participantes" : "inscricoes", false);
+const validTabs = ["inscricoes", "participantes", "comidas"];
+activateTab(validTabs.includes(initialTab) ? initialTab : "inscricoes", false);
 loadStatus();
+loadFood();
 
 let refreshPending = false;
 async function refreshLists() {
@@ -304,6 +385,7 @@ async function refreshLists() {
   refreshPending = true;
   try {
     await loadStatus();
+    await loadFood();
   } finally {
     refreshPending = false;
   }

@@ -76,6 +76,9 @@ async function loadAdminData() {
   ]);
   adminRegistrations = registrationData.registrations;
   ratePerPerson = registrationData.ratePerPerson || ratePerPerson;
+  $("#summary-registrations").textContent = adminRegistrations.length;
+  $("#summary-apartments").textContent = new Set(adminRegistrations.map(row => row.apartment.trim().toLowerCase())).size;
+  $("#summary-people").textContent = adminRegistrations.reduce((sum, row) => sum + row.counted, 0);
   $("#admin-registrations").innerHTML = registrationData.registrations.length
     ? registrationData.registrations.map(registrationCard).join("")
     : '<p class="empty">Nenhuma inscrição ativa.</p>';
@@ -371,6 +374,33 @@ function openEditDialog(id) {
   const dialog = $("#admin-edit-dialog");
   if (!dialog.open) dialog.showModal();
 }
+
+$("#admin-food-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const formElement = event.currentTarget;
+  const form = new FormData(formElement);
+  const submit = $("#admin-food-submit");
+  submit.disabled = true;
+  try {
+    await adminApi("/api/admin/food", {
+      method: "POST",
+      body: JSON.stringify({
+        name: form.get("name"),
+        apartment: form.get("apartment"),
+        item: form.get("item"),
+        people: Number(form.get("people")),
+      }),
+    });
+    formElement.reset();
+    formElement.elements.people.value = "1";
+    toast("Item adicionado.");
+    await loadAdminData();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 $("#admin-edit-cancel").addEventListener("click", () => $("#admin-edit-dialog").close());
 

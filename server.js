@@ -697,6 +697,14 @@ async function handleApi(req, res, url) {
     `);
     return sendJson(res, 200, { items: rows });
   }
+  if (url.pathname === "/api/admin/food" && method === "POST") {
+    try {
+      return sendJson(res, 201, await createFood(await readJson(req), ""));
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      throw error;
+    }
+  }
   if (url.pathname === "/api/admin/registrations/clear" && method === "POST") {
     const transaction = await db.transaction("write");
     try {

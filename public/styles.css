@@ -272,6 +272,7 @@ button { cursor: pointer; }
 .expense-form { margin: 4px 0 10px; align-items: end; }
 .expense-form-actions { flex-direction: row; justify-content: flex-end; align-items: center; gap: 8px; }
 .expense-form-actions .button { min-height: 44px; }
+.admin-summary-grid { margin: 16px 0 20px; }
 .admin-registration-actions { justify-content: flex-start; gap: 8px; margin-top: 4px; }
 .admin-move-section { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
 .admin-move-section h3 { margin: 0 0 4px; font-family: Georgia, "Times New Roman", serif; font-size: 18px; }

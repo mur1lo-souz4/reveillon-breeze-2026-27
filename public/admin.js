@@ -94,18 +94,19 @@ async function loadAdminData() {
   renderExpenses();
   foodItems = foodData.items;
   refreshAdminFoodAvailability();
-  $("#admin-food-list").innerHTML = foodData.items.length
-    ? foodData.items.map(row => `<tr>
-        <td>${escapeHtml(row.name)}</td>
-        <td>${escapeHtml(row.apartment)}</td>
-        <td>${escapeHtml(row.item)}</td>
-        <td>${row.people}</td>
-        <td><button class="icon-button" type="button" data-admin-food-delete="${row.id}">Excluir</button></td>
+  const foodGroups = groupFoodByPerson(foodData.items);
+  $("#admin-food-list").innerHTML = foodGroups.length
+    ? foodGroups.map(group => `<tr>
+        <td>${escapeHtml(group.name)}</td>
+        <td>${escapeHtml(group.apartment)}</td>
+        <td>${escapeHtml(group.items.join(", "))}</td>
+        <td>${group.people}</td>
+        <td><button class="icon-button" type="button" data-admin-food-delete="${group.ids.join(",")}">Excluir</button></td>
       </tr>`).join("")
     : '<tr><td colspan="5" class="empty">Nenhum item cadastrado.</td></tr>';
   $$("[data-admin-cancel]").forEach(button => button.addEventListener("click", () => cancelRegistration(Number(button.dataset.adminCancel))));
   $$("[data-admin-edit]").forEach(button => button.addEventListener("click", () => openEditDialog(Number(button.dataset.adminEdit))));
-  $$("[data-admin-food-delete]").forEach(button => button.addEventListener("click", () => deleteFood(Number(button.dataset.adminFoodDelete))));
+  $$("[data-admin-food-delete]").forEach(button => button.addEventListener("click", () => deleteFoodGroup(button.dataset.adminFoodDelete)));
 }
 
 async function initialize() {
@@ -169,16 +170,37 @@ async function cancelRegistration(id) {
   }
 }
 
-async function deleteFood(id) {
+function groupFoodByPerson(items) {
+  const groups = new Map();
+  items.forEach(row => {
+    const key = `${(row.name || "").trim().toLowerCase()}||${(row.apartment || "").trim().toLowerCase()}`;
+    if (!groups.has(key)) {
+      groups.set(key, { name: row.name, apartment: row.apartment, people: row.people, items: [], ids: [] });
+    }
+    const group = groups.get(key);
+    group.items.push(row.item);
+    group.ids.push(row.id);
+    group.people = Math.max(group.people, row.people);
+  });
+  return [...groups.values()];
+}
+
+async function deleteFoodGroup(idList) {
+  const ids = String(idList || "").split(",").map(Number).filter(Boolean);
+  if (!ids.length) return;
   if (!await siteConfirm({
-    title: "Excluir item?",
-    message: "Este item de comida ou bebida será removido.",
+    title: ids.length > 1 ? "Excluir itens?" : "Excluir item?",
+    message: ids.length > 1
+      ? "Todos os itens de comida e bebida desta pessoa serão removidos."
+      : "Este item de comida ou bebida será removido.",
     confirmLabel: "Excluir",
     danger: true,
   })) return;
   try {
-    await adminApi(`/api/admin/food/${id}`, { method: "DELETE" });
-    toast("Item excluído.");
+    for (const id of ids) {
+      await adminApi(`/api/admin/food/${id}`, { method: "DELETE" });
+    }
+    toast(ids.length > 1 ? "Itens excluídos." : "Item excluído.");
     await loadAdminData();
   } catch (error) {
     toast(error.message);
@@ -569,12 +591,13 @@ function generateReport() {
       </tr>`).join("")
     : '<tr><td colspan="5" class="empty">Nenhuma inscrição.</td></tr>';
 
-  const foodRows = foodItems.length
-    ? foodItems.map(row => `<tr>
-        <td>${escapeHtml(row.name)}</td>
-        <td>${escapeHtml(row.apartment)}</td>
-        <td>${escapeHtml(row.item)}</td>
-        <td class="num">${row.people}</td>
+  const foodGroups = groupFoodByPerson(foodItems);
+  const foodRows = foodGroups.length
+    ? foodGroups.map(group => `<tr>
+        <td>${escapeHtml(group.name)}</td>
+        <td>${escapeHtml(group.apartment)}</td>
+        <td>${escapeHtml(group.items.join(", "))}</td>
+        <td class="num">${group.people}</td>
       </tr>`).join("")
     : '<tr><td colspan="4" class="empty">Nenhum item cadastrado.</td></tr>';
 

@@ -1,18 +1,25 @@
 // Itens pré-definidos de comida e bebida, usados no site público e na administração.
 window.FOOD_PRESETS = {
-  "Pratos": [
+  "Entradas": [
+    "Salgadinhos",
+    "Tortas salgadas",
+    "Empadão",
+  ],
+  "Comidas": [
     "Lasanha",
     "Salpicão",
     "Pernil ou Lombo com arroz e farofa",
     "Camusquim",
     "Fricassê de frango com arroz",
-    "Vatapá com arroz",
     "Strogonoff com arroz",
     "Pirarucu de casaca",
   ],
   "Sobremesas": [
     "Taça da Felicidade",
     "Nega Maluca",
+    "Pavê",
+    "Pudim de leite",
+    "Mousse",
   ],
 };
 

@@ -300,8 +300,15 @@ function refreshSelectAvailability(selectId, buildHtml) {
   select.dispatchEvent(new Event("change"));
 }
 
+// Categorias de comida (entrada e sobremesa opcionais; comida obrigatoria).
+const FOOD_CATEGORIES = [
+  { select: "#entrada-item-select", field: "#entrada-item-other-field", input: "#entrada-item-other", build: () => window.entradaPresetOptionsHtml() },
+  { select: "#food-item-select", field: "#food-item-other-field", input: "#food-item-other", build: () => window.comidaPresetOptionsHtml() },
+  { select: "#sobremesa-item-select", field: "#sobremesa-item-other-field", input: "#sobremesa-item-other", build: () => window.sobremesaPresetOptionsHtml() },
+];
+
 function refreshFoodAvailability() {
-  refreshSelectAvailability("#food-item-select", window.foodPresetOptionsHtml);
+  FOOD_CATEGORIES.forEach(category => refreshSelectAvailability(category.select, category.build));
   refreshSelectAvailability("#drink-item-select", window.drinkPresetOptionsHtml);
 }
 
@@ -310,17 +317,12 @@ refreshFoodAvailability();
 function warnItemFull() {
   toast(`Esse item já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
 }
-$("#food-item-select").addEventListener("dd:blocked", warnItemFull);
-$("#drink-item-select").addEventListener("dd:blocked", warnItemFull);
 
 function updateOtherField(selectId, fieldId, inputId) {
   const other = $(selectId).value === "__other__";
   $(fieldId).hidden = !other;
   $(inputId).required = other;
   if (!other) $(inputId).value = "";
-}
-function updateFoodOtherField() {
-  updateOtherField("#food-item-select", "#food-item-other-field", "#food-item-other");
 }
 function updateDrinkOtherField() {
   const drink = $("#drink-item-select").value;
@@ -347,15 +349,25 @@ function resolveDrink() {
   return detail ? `${drink} — ${detail}` : drink;
 }
 
-$("#food-item-select").addEventListener("change", updateFoodOtherField);
+FOOD_CATEGORIES.forEach(category => {
+  $(category.select).addEventListener("change", () => updateOtherField(category.select, category.field, category.input));
+  $(category.select).addEventListener("dd:blocked", warnItemFull);
+});
 $("#drink-item-select").addEventListener("change", updateDrinkOtherField);
+$("#drink-item-select").addEventListener("dd:blocked", warnItemFull);
+
+function refreshAllOtherFields() {
+  FOOD_CATEGORIES.forEach(category => updateOtherField(category.select, category.field, category.input));
+  updateDrinkOtherField();
+}
 
 $("#food-form").addEventListener("submit", async event => {
   event.preventDefault();
   const formElement = event.currentTarget;
   const submit = $("#food-submit");
-  const food = resolveItem("#food-item-select", "#food-item-other");
-  if (!food) {
+
+  const comida = resolveItem("#food-item-select", "#food-item-other");
+  if (!comida) {
     toast("Escolha uma comida.");
     return;
   }
@@ -367,12 +379,28 @@ $("#food-form").addEventListener("submit", async event => {
     toast("Informe o sabor e a quantidade da bebida.");
     return;
   }
-  if (foodItemIsFull(food)) {
-    toast(`"${food}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outra comida.`);
+
+  // Entrada/sobremesa sao opcionais, mas se escolher "Outro" precisa especificar.
+  const entrada = resolveItem("#entrada-item-select", "#entrada-item-other");
+  if ($("#entrada-item-select").value && !entrada) {
+    toast("Especifique a entrada ou deixe o campo em branco.");
     return;
   }
+  const sobremesa = resolveItem("#sobremesa-item-select", "#sobremesa-item-other");
+  if ($("#sobremesa-item-select").value && !sobremesa) {
+    toast("Especifique a sobremesa ou deixe o campo em branco.");
+    return;
+  }
+
+  const foods = [entrada, comida, sobremesa].filter(Boolean);
+  const full = foods.find(foodItemIsFull);
+  if (full) {
+    toast(`"${full}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
+    return;
+  }
+
   const payloads = [
-    { item: food, kind: "food" },
+    ...foods.map(item => ({ item, kind: "food" })),
     { item: resolveDrink(), kind: "drink" },
   ];
   submit.disabled = true;
@@ -385,11 +413,10 @@ $("#food-form").addEventListener("submit", async event => {
       });
     }
     formElement.reset();
-    $("#food-item-select").dispatchEvent(new Event("change"));
+    FOOD_CATEGORIES.forEach(category => $(category.select).dispatchEvent(new Event("change")));
     $("#drink-item-select").dispatchEvent(new Event("change"));
-    updateFoodOtherField();
-    updateDrinkOtherField();
-    toast("Comida e bebida adicionadas à lista!");
+    refreshAllOtherFields();
+    toast("Itens adicionados à lista!");
     await loadFood();
   } catch (error) {
     toast(error.message);

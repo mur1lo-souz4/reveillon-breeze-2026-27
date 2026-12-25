@@ -165,6 +165,7 @@ button { cursor: pointer; }
 .field-actions { justify-content: flex-end; }
 .food-choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
 .food-choice { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.field-optional { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: none; }
 .field input, .field textarea {
   width: 100%;
   min-height: 46px;

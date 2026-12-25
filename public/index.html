@@ -130,11 +130,27 @@
           <form id="food-form" class="form-grid">
             <div class="food-choice-row field-wide">
               <div class="food-choice">
+                <label class="field">Entrada <span class="field-optional">(opcional)</span>
+                  <select id="entrada-item-select" name="entrada"></select>
+                </label>
+                <label class="field" id="entrada-item-other-field" hidden>Especifique a entrada
+                  <input id="entrada-item-other" maxlength="200" placeholder="Digite a entrada">
+                </label>
+              </div>
+              <div class="food-choice">
                 <label class="field">Comida
-                  <select id="food-item-select" name="food"></select>
+                  <select id="food-item-select" name="comida"></select>
                 </label>
                 <label class="field" id="food-item-other-field" hidden>Especifique a comida
                   <input id="food-item-other" maxlength="200" placeholder="Digite a comida">
+                </label>
+              </div>
+              <div class="food-choice">
+                <label class="field">Sobremesa <span class="field-optional">(opcional)</span>
+                  <select id="sobremesa-item-select" name="sobremesa"></select>
+                </label>
+                <label class="field" id="sobremesa-item-other-field" hidden>Especifique a sobremesa
+                  <input id="sobremesa-item-other" maxlength="200" placeholder="Digite a sobremesa">
                 </label>
               </div>
               <div class="food-choice">

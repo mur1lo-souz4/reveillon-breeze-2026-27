@@ -30,7 +30,7 @@ window.DRINK_PRESETS = {
   ],
 };
 
-function presetOptionsHtml(presets, placeholder, includeOther) {
+function optionsHtml(items, placeholder, includeOther) {
   const esc = value => {
     const element = document.createElement("div");
     element.textContent = String(value);
@@ -38,20 +38,23 @@ function presetOptionsHtml(presets, placeholder, includeOther) {
   };
   const attr = value => esc(value).replace(/"/g, "&quot;");
   let html = `<option value="">${esc(placeholder)}</option>`;
-  for (const [group, items] of Object.entries(presets)) {
-    html += `<optgroup label="${attr(group)}">`
-      + items.map(item => `<option value="${attr(item)}">${esc(item)}</option>`).join("")
-      + "</optgroup>";
-  }
+  html += (items || []).map(item => `<option value="${attr(item)}">${esc(item)}</option>`).join("");
   if (includeOther) html += '<option value="__other__">Outro (especificar)...</option>';
   return html;
 }
 
-window.foodPresetOptionsHtml = function foodPresetOptionsHtml() {
-  return presetOptionsHtml(window.FOOD_PRESETS, "Selecione uma comida...", true);
+// Um select por categoria (Entrada, Comida, Sobremesa), cada um com "Outro".
+window.entradaPresetOptionsHtml = function entradaPresetOptionsHtml() {
+  return optionsHtml(window.FOOD_PRESETS["Entradas"], "Selecione uma entrada...", true);
+};
+window.comidaPresetOptionsHtml = function comidaPresetOptionsHtml() {
+  return optionsHtml(window.FOOD_PRESETS["Comidas"], "Selecione uma comida...", true);
+};
+window.sobremesaPresetOptionsHtml = function sobremesaPresetOptionsHtml() {
+  return optionsHtml(window.FOOD_PRESETS["Sobremesas"], "Selecione uma sobremesa...", true);
 };
 
 // Bebidas nao tem "Outro": cada uma pede sabor e quantidade num campo proprio.
 window.drinkPresetOptionsHtml = function drinkPresetOptionsHtml() {
-  return presetOptionsHtml(window.DRINK_PRESETS, "Selecione uma bebida...", false);
+  return optionsHtml(window.DRINK_PRESETS["Bebidas"], "Selecione uma bebida...", false);
 };

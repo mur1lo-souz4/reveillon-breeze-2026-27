@@ -489,8 +489,14 @@ function refreshSelectAvailability(selectId, buildHtml) {
   select.dispatchEvent(new Event("change"));
 }
 
+const ADMIN_FOOD_CATEGORIES = [
+  { select: "#admin-entrada-item", field: "#admin-entrada-item-other-field", input: "#admin-entrada-item-other", build: () => window.entradaPresetOptionsHtml() },
+  { select: "#admin-food-item", field: "#admin-food-item-other-field", input: "#admin-food-item-other", build: () => window.comidaPresetOptionsHtml() },
+  { select: "#admin-sobremesa-item", field: "#admin-sobremesa-item-other-field", input: "#admin-sobremesa-item-other", build: () => window.sobremesaPresetOptionsHtml() },
+];
+
 function refreshAdminFoodAvailability() {
-  refreshSelectAvailability("#admin-food-item", window.foodPresetOptionsHtml);
+  ADMIN_FOOD_CATEGORIES.forEach(category => refreshSelectAvailability(category.select, category.build));
   refreshSelectAvailability("#admin-drink-item", window.drinkPresetOptionsHtml);
 }
 
@@ -499,17 +505,12 @@ refreshAdminFoodAvailability();
 function warnItemFull() {
   toast(`Esse item já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
 }
-$("#admin-food-item").addEventListener("dd:blocked", warnItemFull);
-$("#admin-drink-item").addEventListener("dd:blocked", warnItemFull);
 
 function updateAdminOtherField(selectId, fieldId, inputId) {
   const other = $(selectId).value === "__other__";
   $(fieldId).hidden = !other;
   $(inputId).required = other;
   if (!other) $(inputId).value = "";
-}
-function updateAdminFoodOtherField() {
-  updateAdminOtherField("#admin-food-item", "#admin-food-item-other-field", "#admin-food-item-other");
 }
 function updateAdminDrinkOtherField() {
   const drink = $("#admin-drink-item").value;
@@ -536,8 +537,17 @@ function resolveAdminDrink() {
   return detail ? `${drink} — ${detail}` : drink;
 }
 
-$("#admin-food-item").addEventListener("change", updateAdminFoodOtherField);
+function refreshAdminOtherFields() {
+  ADMIN_FOOD_CATEGORIES.forEach(category => updateAdminOtherField(category.select, category.field, category.input));
+  updateAdminDrinkOtherField();
+}
+
+ADMIN_FOOD_CATEGORIES.forEach(category => {
+  $(category.select).addEventListener("change", () => updateAdminOtherField(category.select, category.field, category.input));
+  $(category.select).addEventListener("dd:blocked", warnItemFull);
+});
 $("#admin-drink-item").addEventListener("change", updateAdminDrinkOtherField);
+$("#admin-drink-item").addEventListener("dd:blocked", warnItemFull);
 
 $("#admin-food-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -548,9 +558,10 @@ $("#admin-food-form").addEventListener("submit", async event => {
     toast("Informe o sabor e a quantidade da bebida.");
     return;
   }
-  const food = resolveAdminItem("#admin-food-item", "#admin-food-item-other");
-  const payloads = [];
-  if (food) payloads.push({ item: food, kind: "food" });
+  const foods = ADMIN_FOOD_CATEGORIES
+    .map(category => resolveAdminItem(category.select, category.input))
+    .filter(Boolean);
+  const payloads = foods.map(item => ({ item, kind: "food" }));
   const drink = resolveAdminDrink();
   if (drink) payloads.push({ item: drink, kind: "drink" });
   if (!String(form.get("name") || "").trim()) {
@@ -562,11 +573,12 @@ $("#admin-food-form").addEventListener("submit", async event => {
     return;
   }
   if (!payloads.length) {
-    toast("Escolha uma comida e/ou uma bebida.");
+    toast("Escolha pelo menos uma comida ou bebida.");
     return;
   }
-  if (food && foodItemIsFull(food)) {
-    toast(`"${food}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outra comida.`);
+  const full = foods.find(foodItemIsFull);
+  if (full) {
+    toast(`"${full}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
     return;
   }
   submit.disabled = true;
@@ -585,12 +597,11 @@ $("#admin-food-form").addEventListener("submit", async event => {
     }
     formElement.reset();
     formElement.elements.people.value = "1";
-    $("#admin-food-item").dispatchEvent(new Event("change"));
+    ADMIN_FOOD_CATEGORIES.forEach(category => $(category.select).dispatchEvent(new Event("change")));
     $("#admin-drink-item").dispatchEvent(new Event("change"));
     $("#admin-food-name").dispatchEvent(new Event("change"));
     $("#admin-food-apartment").dispatchEvent(new Event("change"));
-    updateAdminFoodOtherField();
-    updateAdminDrinkOtherField();
+    refreshAdminOtherFields();
     toast(payloads.length > 1 ? "Itens adicionados." : "Item adicionado.");
     await loadAdminData();
   } catch (error) {

@@ -460,31 +460,12 @@ function fillPeopleFromApartment() {
 }
 $("#admin-food-apartment").addEventListener("change", fillPeopleFromApartment);
 
-const FOOD_ITEM_LIMIT = 2;
-const normalizeItem = value => String(value || "").trim().toLowerCase();
-
-function foodItemCount(name) {
-  const key = normalizeItem(name);
-  if (!key) return 0;
-  return foodItems.filter(row => normalizeItem(row.item) === key).length;
-}
-function foodItemIsFull(name) {
-  return foodItemCount(name) >= FOOD_ITEM_LIMIT;
-}
-
 function refreshSelectAvailability(selectId, buildHtml) {
   const select = $(selectId);
   if (!select) return;
   const previous = select.value;
   select.innerHTML = buildHtml();
-  [...select.options].forEach(option => {
-    if (!option.value || option.value === "__other__") return;
-    if (foodItemIsFull(option.value)) {
-      option.disabled = true;
-      option.textContent = `${option.textContent} — esgotado (${FOOD_ITEM_LIMIT}/${FOOD_ITEM_LIMIT})`;
-    }
-  });
-  const stillValid = [...select.options].some(option => option.value === previous && !option.disabled);
+  const stillValid = [...select.options].some(option => option.value === previous);
   select.value = stillValid ? previous : "";
   select.dispatchEvent(new Event("change"));
 }
@@ -501,10 +482,6 @@ function refreshAdminFoodAvailability() {
 }
 
 refreshAdminFoodAvailability();
-
-function warnItemFull() {
-  toast(`Esse item já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
-}
 
 function updateAdminOtherField(selectId, fieldId, inputId) {
   const other = $(selectId).value === "__other__";
@@ -544,10 +521,8 @@ function refreshAdminOtherFields() {
 
 ADMIN_FOOD_CATEGORIES.forEach(category => {
   $(category.select).addEventListener("change", () => updateAdminOtherField(category.select, category.field, category.input));
-  $(category.select).addEventListener("dd:blocked", warnItemFull);
 });
 $("#admin-drink-item").addEventListener("change", updateAdminDrinkOtherField);
-$("#admin-drink-item").addEventListener("dd:blocked", warnItemFull);
 
 $("#admin-food-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -574,11 +549,6 @@ $("#admin-food-form").addEventListener("submit", async event => {
   }
   if (!payloads.length) {
     toast("Escolha pelo menos uma comida ou bebida.");
-    return;
-  }
-  const full = foods.find(foodItemIsFull);
-  if (full) {
-    toast(`"${full}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
     return;
   }
   submit.disabled = true;

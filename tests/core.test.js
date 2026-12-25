@@ -139,31 +139,3 @@ test("comidas da inscricao ficam associadas ao grupo e somem ao cancelar", () =>
   db.close();
   fs.rmSync(file, { force: true });
 });
-
-test("limite de dois por item conta de forma ativa e sem diferenciar maiusculas", () => {
-  const { db, file } = openDatabase();
-  const now = new Date().toISOString();
-  const insert = db.prepare("INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
-
-  // Mesma contagem usada por assertFoodItemAvailable no server.js.
-  const countItem = item => db.prepare(`
-    SELECT COUNT(*) AS total
-    FROM food_items
-    LEFT JOIN registrations ON registrations.id = food_items.registration_id
-    WHERE (food_items.registration_id IS NULL OR registrations.status != 'cancelled')
-      AND lower(trim(food_items.item)) = lower(trim(?))
-  `).get(item).total;
-
-  assert.equal(countItem("Lasanha"), 0);
-  insert.run("Ana", "101", "Lasanha", 1, "hash", now, now);
-  insert.run("Bia", "102", " lasanha ", 1, "hash", now, now); // variacao de caixa/espacos
-  assert.equal(countItem("LASANHA"), 2, "deve atingir o limite ignorando caixa e espacos");
-
-  // Item diferente nao conta no limite da Lasanha.
-  insert.run("Caio", "103", "Vinho", 1, "hash", now, now);
-  assert.equal(countItem("Lasanha"), 2);
-  assert.equal(countItem("Vinho"), 1);
-
-  db.close();
-  fs.rmSync(file, { force: true });
-});

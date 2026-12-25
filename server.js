@@ -536,23 +536,6 @@ async function moveCompanion(sourceId, companionIndex, targetId) {
   return { moved: true, movedName, promoted };
 }
 
-const FOOD_ITEM_LIMIT = 2;
-
-async function assertFoodItemAvailable(item) {
-  const row = await one(
-    `SELECT COUNT(*) AS total
-       FROM food_items
-       LEFT JOIN registrations ON registrations.id = food_items.registration_id
-      WHERE (food_items.registration_id IS NULL OR registrations.status != 'cancelled')
-        AND lower(trim(food_items.item)) = lower(trim(?))`,
-    [item],
-  );
-  const total = Number((row && row.total) || 0);
-  if (total >= FOOD_ITEM_LIMIT) {
-    throw { status: 400, message: `Ja ha ${FOOD_ITEM_LIMIT} pessoas trazendo "${item}". Escolha outro item.` };
-  }
-}
-
 async function createFoodForDevice(body, deviceIdHash) {
   const registration = await one(
     "SELECT name, apartment, counted FROM registrations WHERE device_id_hash = ? AND status != 'cancelled' ORDER BY created_at DESC, id DESC LIMIT 1",
@@ -561,7 +544,6 @@ async function createFoodForDevice(body, deviceIdHash) {
   if (!registration) throw { status: 400, message: "Faca sua inscricao antes de adicionar comidas e bebidas." };
   const item = cleanText(body.item, 200);
   if (!item) throw { status: 400, message: "Informe a comida ou bebida." };
-  if (body.kind !== "drink") await assertFoodItemAvailable(item);
   const timestamp = nowIso();
   const result = await run(
     "INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, device_id_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -577,7 +559,6 @@ async function createFood(body, deviceIdHash) {
   const item = cleanText(body.item, 200);
   const people = integerValue(body.people, 1, 80);
   if (!name || !apartment || !item || people === null) throw { status: 400, message: "Preencha todos os campos da lista de comidas e bebidas." };
-  if (body.kind !== "drink") await assertFoodItemAvailable(item);
   const timestamp = nowIso();
   const result = await run(
     "INSERT INTO food_items (name, apartment, item, people, edit_token_hash, created_at, updated_at, device_id_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

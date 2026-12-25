@@ -271,31 +271,12 @@ async function deleteOwnFood(id) {
   }
 }
 
-const FOOD_ITEM_LIMIT = 2;
-const normalizeItem = value => String(value || "").trim().toLowerCase();
-
-function foodItemCount(name) {
-  const key = normalizeItem(name);
-  if (!key) return 0;
-  return foodItems.filter(row => normalizeItem(row.item) === key).length;
-}
-function foodItemIsFull(name) {
-  return foodItemCount(name) >= FOOD_ITEM_LIMIT;
-}
-
 function refreshSelectAvailability(selectId, buildHtml) {
   const select = $(selectId);
   if (!select) return;
   const previous = select.value;
   select.innerHTML = buildHtml();
-  [...select.options].forEach(option => {
-    if (!option.value || option.value === "__other__") return;
-    if (foodItemIsFull(option.value)) {
-      option.disabled = true;
-      option.textContent = `${option.textContent} — esgotado (${FOOD_ITEM_LIMIT}/${FOOD_ITEM_LIMIT})`;
-    }
-  });
-  const stillValid = [...select.options].some(option => option.value === previous && !option.disabled);
+  const stillValid = [...select.options].some(option => option.value === previous);
   select.value = stillValid ? previous : "";
   select.dispatchEvent(new Event("change"));
 }
@@ -313,10 +294,6 @@ function refreshFoodAvailability() {
 }
 
 refreshFoodAvailability();
-
-function warnItemFull() {
-  toast(`Esse item já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
-}
 
 function updateOtherField(selectId, fieldId, inputId) {
   const other = $(selectId).value === "__other__";
@@ -351,10 +328,8 @@ function resolveDrink() {
 
 FOOD_CATEGORIES.forEach(category => {
   $(category.select).addEventListener("change", () => updateOtherField(category.select, category.field, category.input));
-  $(category.select).addEventListener("dd:blocked", warnItemFull);
 });
 $("#drink-item-select").addEventListener("change", updateDrinkOtherField);
-$("#drink-item-select").addEventListener("dd:blocked", warnItemFull);
 
 function refreshAllOtherFields() {
   FOOD_CATEGORIES.forEach(category => updateOtherField(category.select, category.field, category.input));
@@ -393,12 +368,6 @@ $("#food-form").addEventListener("submit", async event => {
   }
 
   const foods = [entrada, comida, sobremesa].filter(Boolean);
-  const full = foods.find(foodItemIsFull);
-  if (full) {
-    toast(`"${full}" já foi escolhido por ${FOOD_ITEM_LIMIT} inscritos. Escolha outro.`);
-    return;
-  }
-
   const payloads = [
     ...foods.map(item => ({ item, kind: "food" })),
     { item: resolveDrink(), kind: "drink" },

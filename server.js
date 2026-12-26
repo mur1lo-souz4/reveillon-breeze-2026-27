@@ -94,6 +94,15 @@ async function initializeDatabase() {
     updated_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS rateio_expenses_created ON rateio_expenses(created_at, id);
+
+  CREATE TABLE IF NOT EXISTS rateio_sponsors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS rateio_sponsors_created ON rateio_sponsors(created_at, id);
 `);
 
   async function addColumnIfMissing(table, column, definition) {
@@ -275,6 +284,15 @@ function expenseRow(row) {
     advance: advanceCents / 100,
     hasAdvance: advanceCents > 0,
     remaining: Math.max(amountCents - advanceCents, 0) / 100,
+    createdAt: row.created_at,
+  };
+}
+
+function sponsorRow(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    amount: Number(row.amount_cents) / 100,
     createdAt: row.created_at,
   };
 }
@@ -649,6 +667,39 @@ async function deleteExpense(id) {
   return { deleted: true };
 }
 
+function validateSponsorInput(body) {
+  const name = cleanText(body.name, 120);
+  const amountCents = centsValue(body.amount, 1);
+  if (!name || amountCents === null) throw { status: 400, message: "Informe o nome e um valor valido para o patrocinio." };
+  return { name, amountCents };
+}
+
+async function createSponsor(body) {
+  const { name, amountCents } = validateSponsorInput(body);
+  const timestamp = nowIso();
+  const result = await run(
+    "INSERT INTO rateio_sponsors (name, amount_cents, created_at, updated_at) VALUES (?, ?, ?, ?)",
+    [name, amountCents, timestamp, timestamp],
+  );
+  return { id: Number(result.lastInsertRowid) };
+}
+
+async function updateSponsor(id, body) {
+  const { name, amountCents } = validateSponsorInput(body);
+  const result = await run(
+    "UPDATE rateio_sponsors SET name = ?, amount_cents = ?, updated_at = ? WHERE id = ?",
+    [name, amountCents, nowIso(), id],
+  );
+  if (Number(result.rowsAffected) === 0) throw { status: 404, message: "Patrocinio nao encontrado." };
+  return { updated: true };
+}
+
+async function deleteSponsor(id) {
+  const result = await run("DELETE FROM rateio_sponsors WHERE id = ?", [id]);
+  if (Number(result.rowsAffected) === 0) throw { status: 404, message: "Patrocinio nao encontrado." };
+  return { deleted: true };
+}
+
 function serveStatic(req, res, pathname) {
   let file = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   file = path.resolve(PUBLIC_DIR, file);
@@ -804,6 +855,35 @@ async function handleApi(req, res, url) {
   if (adminExpenseMatch && method === "DELETE") {
     try {
       return sendJson(res, 200, await deleteExpense(Number(adminExpenseMatch[1])));
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      throw error;
+    }
+  }
+  if (url.pathname === "/api/admin/sponsors" && method === "GET") {
+    const rows = await all("SELECT id, name, amount_cents, created_at FROM rateio_sponsors ORDER BY created_at DESC, id DESC");
+    return sendJson(res, 200, { sponsors: rows.map(sponsorRow) });
+  }
+  if (url.pathname === "/api/admin/sponsors" && method === "POST") {
+    try {
+      return sendJson(res, 201, await createSponsor(await readJson(req)));
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      throw error;
+    }
+  }
+  const adminSponsorMatch = url.pathname.match(/^\/api\/admin\/sponsors\/(\d+)$/);
+  if (adminSponsorMatch && method === "PUT") {
+    try {
+      return sendJson(res, 200, await updateSponsor(Number(adminSponsorMatch[1]), await readJson(req)));
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { error: error.message });
+      throw error;
+    }
+  }
+  if (adminSponsorMatch && method === "DELETE") {
+    try {
+      return sendJson(res, 200, await deleteSponsor(Number(adminSponsorMatch[1])));
     } catch (error) {
       if (error.status) return sendJson(res, error.status, { error: error.message });
       throw error;

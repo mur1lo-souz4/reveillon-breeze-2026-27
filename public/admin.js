@@ -25,6 +25,7 @@ const BRL2 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL"
 let adminRegistrations = [];
 let ratePerPerson = 25;
 let expenses = [];
+let sponsors = [];
 let foodItems = [];
 let foodPersonApartments = new Map();
 let foodApartmentPeople = new Map();
@@ -76,10 +77,11 @@ function registrationCard(row) {
 }
 
 async function loadAdminData() {
-  const [registrationData, foodData, expenseData] = await Promise.all([
+  const [registrationData, foodData, expenseData, sponsorData] = await Promise.all([
     adminApi("/api/admin/registrations"),
     adminApi("/api/admin/food"),
     adminApi("/api/admin/expenses"),
+    adminApi("/api/admin/sponsors"),
   ]);
   adminRegistrations = registrationData.registrations;
   ratePerPerson = registrationData.ratePerPerson || ratePerPerson;
@@ -90,6 +92,8 @@ async function loadAdminData() {
   $("#admin-registrations").innerHTML = registrationData.registrations.length
     ? registrationData.registrations.map(registrationCard).join("")
     : '<p class="empty">Nenhuma inscrição ativa.</p>';
+  sponsors = sponsorData.sponsors;
+  renderSponsors();
   renderRateio();
   expenses = expenseData.expenses;
   renderExpenses();
@@ -234,8 +238,10 @@ $("#admin-logout").addEventListener("click", async () => {
 function renderRateio() {
   document.querySelectorAll(".rateio-per-person").forEach(el => { el.textContent = String(ratePerPerson); });
   const amountOf = row => row.counted * ratePerPerson;
-  const totalExpected = adminRegistrations.reduce((sum, row) => sum + amountOf(row), 0);
-  const totalPaid = adminRegistrations.reduce((sum, row) => sum + (row.rateioPaid ? amountOf(row) : 0), 0);
+  const sponsorsTotal = sponsors.reduce((sum, row) => sum + row.amount, 0);
+  // Patrocinios entram tanto no previsto quanto no arrecadado.
+  const totalExpected = adminRegistrations.reduce((sum, row) => sum + amountOf(row), 0) + sponsorsTotal;
+  const totalPaid = adminRegistrations.reduce((sum, row) => sum + (row.rateioPaid ? amountOf(row) : 0), 0) + sponsorsTotal;
   $("#rateio-total-expected").textContent = BRL.format(totalExpected);
   $("#rateio-total-paid").textContent = BRL.format(totalPaid);
   $("#rateio-total-pending").textContent = BRL.format(totalExpected - totalPaid);
@@ -362,6 +368,82 @@ $("#expense-form").addEventListener("submit", async event => {
     else await adminApi("/api/admin/expenses", { method: "POST", body: JSON.stringify(payload) });
     resetExpenseForm();
     toast(id ? "Despesa atualizada." : "Despesa adicionada.");
+    await loadAdminData();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+function renderSponsors() {
+  const total = sponsors.reduce((sum, item) => sum + item.amount, 0);
+  $("#sponsor-total").textContent = BRL2.format(total);
+  $("#sponsor-list").innerHTML = sponsors.length
+    ? sponsors.map(item => `<tr>
+        <td>${escapeHtml(item.name)}</td>
+        <td>${BRL2.format(item.amount)}</td>
+        <td><div class="row-actions">
+          <button class="icon-button" type="button" data-sponsor-edit="${item.id}">Editar</button>
+          <button class="icon-button" type="button" data-sponsor-delete="${item.id}">Excluir</button>
+        </div></td>
+      </tr>`).join("")
+    : '<tr><td colspan="3" class="empty">Nenhum patrocínio cadastrado.</td></tr>';
+  $$("[data-sponsor-edit]").forEach(button => button.addEventListener("click", () => startEditSponsor(Number(button.dataset.sponsorEdit))));
+  $$("[data-sponsor-delete]").forEach(button => button.addEventListener("click", () => deleteSponsor(Number(button.dataset.sponsorDelete))));
+}
+
+function resetSponsorForm() {
+  const form = $("#sponsor-form");
+  form.reset();
+  form.elements.id.value = "";
+  $("#sponsor-submit").textContent = "Adicionar patrocínio";
+  $("#sponsor-cancel-edit").hidden = true;
+}
+
+function startEditSponsor(id) {
+  const sponsor = sponsors.find(item => item.id === id);
+  if (!sponsor) return;
+  const form = $("#sponsor-form");
+  form.elements.id.value = sponsor.id;
+  form.elements.name.value = sponsor.name;
+  form.elements.amount.value = sponsor.amount;
+  $("#sponsor-submit").textContent = "Salvar alterações";
+  $("#sponsor-cancel-edit").hidden = false;
+  form.elements.name.focus();
+}
+
+async function deleteSponsor(id) {
+  if (!await siteConfirm({
+    title: "Excluir patrocínio?",
+    message: "Este patrocínio será removido do previsto e do arrecadado.",
+    confirmLabel: "Excluir",
+    danger: true,
+  })) return;
+  try {
+    await adminApi(`/api/admin/sponsors/${id}`, { method: "DELETE" });
+    if ($("#sponsor-form").elements.id.value === String(id)) resetSponsorForm();
+    toast("Patrocínio excluído.");
+    await loadAdminData();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+$("#sponsor-cancel-edit").addEventListener("click", resetSponsorForm);
+
+$("#sponsor-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const id = form.get("id");
+  const payload = { name: form.get("name"), amount: form.get("amount") };
+  const submit = $("#sponsor-submit");
+  submit.disabled = true;
+  try {
+    if (id) await adminApi(`/api/admin/sponsors/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+    else await adminApi("/api/admin/sponsors", { method: "POST", body: JSON.stringify(payload) });
+    resetSponsorForm();
+    toast(id ? "Patrocínio atualizado." : "Patrocínio adicionado.");
     await loadAdminData();
   } catch (error) {
     toast(error.message);

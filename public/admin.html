@@ -161,6 +161,35 @@
 
         <article class="card admin-card">
           <div class="card-heading">
+            <h3>Patrocínios</h3>
+          </div>
+          <p class="form-note">Cadastre quem patrocinou e o valor. O total de patrocínios entra no previsto e no arrecadado do rateio.</p>
+          <div class="totals-grid rateio-totals">
+            <div class="capacity-card available"><span>Total de patrocínios</span><strong id="sponsor-total">R$ 0,00</strong></div>
+          </div>
+          <form id="sponsor-form" class="form-grid expense-form">
+            <input type="hidden" name="id" value="">
+            <label class="field field-wide">Patrocinador
+              <input name="name" type="text" maxlength="120" required placeholder="Ex.: Mercado do Zé, morador do 302...">
+            </label>
+            <label class="field field-wide">Valor (R$)
+              <input name="amount" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="0,00">
+            </label>
+            <div class="field field-wide expense-form-actions">
+              <button id="sponsor-cancel-edit" class="button secondary" type="button" hidden>Cancelar</button>
+              <button id="sponsor-submit" class="button primary" type="submit">Adicionar patrocínio</button>
+            </div>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Patrocinador</th><th>Valor</th><th></th></tr></thead>
+              <tbody id="sponsor-list"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card admin-card">
+          <div class="card-heading">
             <h3>Despesas do evento</h3>
           </div>
           <p class="form-note">Cadastre cada despesa com o valor previsto e, se houver, o adiantamento já pago. A coluna "Falta" mostra quanto ainda resta pagar.</p>

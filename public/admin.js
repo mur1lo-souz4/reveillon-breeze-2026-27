@@ -847,7 +847,7 @@ on("#admin-report", "click", () => {
     generateReport();
   } catch (error) {
     console.error("Falha ao gerar relatório:", error);
-    toast("Não foi possível gerar o relatório.");
+    toast("Erro no relatório: " + (error && error.message ? error.message : String(error)));
   }
 });
 

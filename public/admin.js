@@ -822,14 +822,28 @@ function generateReport() {
 </body>
 </html>`;
 
-  const win = window.open("", "_blank");
-  if (win && win.document) {
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-    return;
+  openReport(html);
+}
+
+// Abre o relatório da forma que funcionar no ambiente atual:
+// 1) nova aba (navegador comum); 2) camada em tela cheia dentro da própria
+// página (WebView de app, onde window.open é bloqueado); 3) download do arquivo.
+function openReport(html) {
+  if (typeof window.open === "function") {
+    try {
+      const win = window.open("", "_blank");
+      if (win && win.document) {
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+        return;
+      }
+    } catch (error) {
+      console.warn("window.open falhou, usando camada interna:", error);
+    }
   }
-  // Janela bloqueada (ex.: popup): baixa o relatório como arquivo.
+  if (showReportOverlay(html)) return;
+  // Último recurso: baixa o relatório como arquivo.
   const blob = new Blob([html], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -842,12 +856,67 @@ function generateReport() {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+function showReportOverlay(html) {
+  try {
+    const previous = document.getElementById("report-overlay");
+    if (previous) previous.remove();
+
+    const overlay = document.createElement("div");
+    overlay.id = "report-overlay";
+    overlay.className = "report-overlay";
+
+    const bar = document.createElement("div");
+    bar.className = "report-overlay-bar";
+
+    const printBtn = document.createElement("button");
+    printBtn.type = "button";
+    printBtn.className = "report-overlay-print";
+    printBtn.textContent = "Imprimir / Salvar PDF";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "report-overlay-close";
+    closeBtn.textContent = "Fechar";
+
+    const frame = document.createElement("iframe");
+    frame.className = "report-overlay-frame";
+    frame.setAttribute("title", "Relatório");
+
+    printBtn.addEventListener("click", () => {
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } catch (error) {
+        window.print();
+      }
+    });
+    closeBtn.addEventListener("click", () => overlay.remove());
+
+    bar.append(printBtn, closeBtn);
+    overlay.append(bar, frame);
+    document.body.appendChild(overlay);
+
+    if ("srcdoc" in frame) {
+      frame.srcdoc = html;
+    } else {
+      const doc = frame.contentWindow.document;
+      doc.open();
+      doc.write(html);
+      doc.close();
+    }
+    return true;
+  } catch (error) {
+    console.warn("Camada interna falhou, usando download:", error);
+    return false;
+  }
+}
+
 on("#admin-report", "click", () => {
   try {
     generateReport();
   } catch (error) {
     console.error("Falha ao gerar relatório:", error);
-    toast("Erro no relatório: " + (error && error.message ? error.message : String(error)));
+    toast("Não foi possível gerar o relatório.");
   }
 });
 

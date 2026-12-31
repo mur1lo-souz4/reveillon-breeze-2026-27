@@ -142,6 +142,8 @@ button { cursor: pointer; }
 .capacity-card strong { color: var(--green-900); font-family: Georgia, "Times New Roman", serif; font-size: 32px; }
 .capacity-card.occupied strong { color: var(--wait); }
 .capacity-card.available strong { color: var(--green-700); }
+.capacity-card.balance-positive strong { color: var(--green-700); }
+.capacity-card.balance-negative strong { color: var(--danger); }
 
 .section-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; align-items: start; gap: 16px; }
 .section-grid.single-first { grid-template-columns: 360px 1fr; }
@@ -520,6 +522,9 @@ tr:last-child td { border-bottom: 0; }
   .admin-card .card-heading { align-items: flex-start; gap: 10px; }
   .danger-button { max-width: 150px; }
   table { min-width: 620px; }
+  table.admin-narrow-table { min-width: 0; }
+  .admin-narrow-table .row-actions { flex-wrap: wrap; }
+  .admin-narrow-table th, .admin-narrow-table td { padding: 10px 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

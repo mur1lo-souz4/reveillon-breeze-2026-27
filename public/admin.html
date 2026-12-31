@@ -181,8 +181,8 @@
             </div>
           </form>
           <div class="table-wrap">
-            <table>
-              <thead><tr><th>Patrocinador</th><th>Valor</th><th></th></tr></thead>
+            <table class="admin-narrow-table">
+              <thead><tr><th>Patrocinador</th><th>Valor</th><th>Ações</th></tr></thead>
               <tbody id="sponsor-list"></tbody>
             </table>
           </div>
@@ -198,6 +198,10 @@
             <div class="capacity-card available"><span>Adiantado</span><strong id="expense-advance">R$ 0,00</strong></div>
             <div class="capacity-card occupied"><span>Falta pagar</span><strong id="expense-remaining">R$ 0,00</strong></div>
           </div>
+          <div class="totals-grid rateio-totals">
+            <div class="capacity-card" id="balance-card"><span>Saldo (arrecadado − despesas)</span><strong id="expense-balance">R$ 0,00</strong></div>
+          </div>
+          <p class="form-note">Saldo = tudo que foi arrecadado (rateios pagos + patrocínios) menos o total das despesas. Positivo = sobra; negativo = falta.</p>
           <form id="expense-form" class="form-grid expense-form">
             <input type="hidden" name="id" value="">
             <label class="field field-wide">Nome da despesa

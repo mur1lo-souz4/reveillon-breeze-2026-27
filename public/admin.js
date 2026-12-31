@@ -685,10 +685,6 @@ on("#admin-food-form", "submit", async event => {
 
 function generateReport() {
   const generatedAt = new Date().toLocaleString("pt-BR");
-  const confirmed = adminRegistrations.filter(row => row.status === "confirmed");
-  const waitlist = adminRegistrations.filter(row => row.status === "waitlist");
-  const totalPeople = adminRegistrations.reduce((sum, row) => sum + row.counted, 0);
-  const apartments = new Set(adminRegistrations.map(row => row.apartment.trim().toLowerCase())).size;
 
   const peopleRows = adminRegistrations.length
     ? adminRegistrations.map(row => `<tr>
@@ -791,15 +787,6 @@ function generateReport() {
         <p class="sub">Pessoas e alimentos · gerado em <b>${generatedAt}</b></p>
       </div>
     </header>
-
-    <div class="cards">
-      <div class="card"><span>Inscrições</span><strong>${adminRegistrations.length}</strong></div>
-      <div class="card"><span>Apartamentos</span><strong>${apartments}</strong></div>
-      <div class="card"><span>Pessoas</span><strong>${totalPeople}</strong></div>
-      <div class="card"><span>Confirmadas</span><strong>${confirmed.length}</strong></div>
-      <div class="card"><span>Espera</span><strong>${waitlist.length}</strong></div>
-      <div class="card"><span>Itens</span><strong>${foodItems.length}</strong></div>
-    </div>
 
     <div class="section-title"><h2>Pessoas inscritas</h2><span class="rule"></span><span class="count-pill">${adminRegistrations.length}</span></div>
     <div class="panel"><div class="table-scroll">

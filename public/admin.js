@@ -1,6 +1,14 @@
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 
+// Vincula um evento com segurança: se o elemento não existir (ex.: HTML em cache
+// antigo), não lança erro nem interrompe o restante do script.
+function on(selector, event, handler, options) {
+  const element = $(selector);
+  if (element) element.addEventListener(event, handler, options);
+  return element;
+}
+
 function toast(message) {
   const element = $("#toast");
   element.textContent = message;
@@ -134,7 +142,7 @@ async function initialize() {
   }
 }
 
-$("#admin-login-form").addEventListener("submit", async event => {
+on("#admin-login-form", "submit", async event => {
   event.preventDefault();
   const formElement = event.currentTarget;
   const form = new FormData(formElement);
@@ -208,7 +216,7 @@ async function deleteFoodItem(id) {
   }
 }
 
-$("#clear-registrations").addEventListener("click", async () => {
+on("#clear-registrations", "click", async () => {
   if (!await siteConfirm({
     title: "Limpar todas as inscrições?",
     message: "Esta ação apaga permanentemente todas as inscrições e as comidas/bebidas vinculadas. Não pode ser desfeita.",
@@ -225,7 +233,7 @@ $("#clear-registrations").addEventListener("click", async () => {
   }
 });
 
-$("#admin-logout").addEventListener("click", async () => {
+on("#admin-logout", "click", async () => {
   try {
     await adminApi("/api/admin/logout", { method: "POST" });
     showLogin(true);
@@ -285,7 +293,7 @@ $$(".admin-tabs .nav-button").forEach(button => button.addEventListener("click",
   $$(".admin-tab-panel").forEach(panel => panel.classList.toggle("active", panel.id === `tab-${tab}`));
 }));
 
-$("#rateio-search").addEventListener("input", renderRateio);
+on("#rateio-search", "input", renderRateio);
 
 function renderExpenses() {
   const totalAmount = expenses.reduce((sum, item) => sum + item.amount, 0);
@@ -362,9 +370,9 @@ async function deleteExpense(id) {
   }
 }
 
-$("#expense-cancel-edit").addEventListener("click", resetExpenseForm);
+on("#expense-cancel-edit", "click", resetExpenseForm);
 
-$("#expense-form").addEventListener("submit", async event => {
+on("#expense-form", "submit", async event => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
   const id = form.get("id");
@@ -442,9 +450,9 @@ async function deleteSponsor(id) {
   }
 }
 
-$("#sponsor-cancel-edit").addEventListener("click", resetSponsorForm);
+on("#sponsor-cancel-edit", "click", resetSponsorForm);
 
-$("#sponsor-form").addEventListener("submit", async event => {
+on("#sponsor-form", "submit", async event => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
   const id = form.get("id");
@@ -539,7 +547,7 @@ function populateFoodFormOptions() {
   if ([...apartmentSelect.options].some(option => option.value === previousApartment)) apartmentSelect.value = previousApartment;
 }
 
-$("#admin-food-name").addEventListener("change", () => {
+on("#admin-food-name", "change", () => {
   const apartment = foodPersonApartments.get($("#admin-food-name").value);
   if (apartment) {
     $("#admin-food-apartment").value = apartment;
@@ -552,7 +560,7 @@ function fillPeopleFromApartment() {
   const total = foodApartmentPeople.get(apartmentKey);
   if (total) $("#admin-food-form").elements.people.value = total;
 }
-$("#admin-food-apartment").addEventListener("change", fillPeopleFromApartment);
+on("#admin-food-apartment", "change", fillPeopleFromApartment);
 
 function refreshSelectAvailability(selectId, buildHtml) {
   const select = $(selectId);
@@ -614,11 +622,11 @@ function refreshAdminOtherFields() {
 }
 
 ADMIN_FOOD_CATEGORIES.forEach(category => {
-  $(category.select).addEventListener("change", () => updateAdminOtherField(category.select, category.field, category.input));
+  on(category.select, "change", () => updateAdminOtherField(category.select, category.field, category.input));
 });
-$("#admin-drink-item").addEventListener("change", updateAdminDrinkOtherField);
+on("#admin-drink-item", "change", updateAdminDrinkOtherField);
 
-$("#admin-food-form").addEventListener("submit", async event => {
+on("#admin-food-form", "submit", async event => {
   event.preventDefault();
   const formElement = event.currentTarget;
   const form = new FormData(formElement);
@@ -834,11 +842,18 @@ function generateReport() {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-$("#admin-report").addEventListener("click", generateReport);
+on("#admin-report", "click", () => {
+  try {
+    generateReport();
+  } catch (error) {
+    console.error("Falha ao gerar relatório:", error);
+    toast("Não foi possível gerar o relatório.");
+  }
+});
 
-$("#admin-edit-cancel").addEventListener("click", () => $("#admin-edit-dialog").close());
+on("#admin-edit-cancel", "click", () => $("#admin-edit-dialog").close());
 
-$("#admin-edit-form").addEventListener("submit", async event => {
+on("#admin-edit-form", "submit", async event => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
   const submit = event.currentTarget.querySelector('button[type="submit"]');
@@ -862,7 +877,7 @@ $("#admin-edit-form").addEventListener("submit", async event => {
   }
 });
 
-$("#admin-move-button").addEventListener("click", async () => {
+on("#admin-move-button", "click", async () => {
   const companionIndex = $("#admin-move-person").value;
   const targetId = $("#admin-move-target").value;
   if (companionIndex === "" || targetId === "") return;

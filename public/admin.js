@@ -300,9 +300,12 @@ function renderExpenses() {
     + sponsors.reduce((sum, item) => sum + item.amount, 0);
   const balance = arrecadado - totalAmount;
   const balanceEl = $("#expense-balance");
-  balanceEl.textContent = `${balance < 0 ? "− " : ""}${BRL2.format(Math.abs(balance))}`;
-  $("#balance-card").classList.toggle("balance-negative", balance < 0);
-  $("#balance-card").classList.toggle("balance-positive", balance >= 0);
+  const balanceCard = $("#balance-card");
+  if (balanceEl) balanceEl.textContent = `${balance < 0 ? "− " : ""}${BRL2.format(Math.abs(balance))}`;
+  if (balanceCard) {
+    balanceCard.classList.toggle("balance-negative", balance < 0);
+    balanceCard.classList.toggle("balance-positive", balance >= 0);
+  }
   $("#expense-list").innerHTML = expenses.length
     ? expenses.map(item => `<tr>
         <td>${escapeHtml(item.name)}</td>
@@ -811,16 +814,23 @@ function generateReport() {
 </body>
 </html>`;
 
+  const win = window.open("", "_blank");
+  if (win && win.document) {
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    return;
+  }
+  // Janela bloqueada (ex.: popup): baixa o relatório como arquivo.
   const blob = new Blob([html], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
-  const win = window.open(url, "_blank");
-  if (!win) {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "relatorio-reveillon.html";
-    link.click();
-    toast("Relatório baixado.");
-  }
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "relatorio-reveillon.html";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  toast("Relatório baixado.");
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
